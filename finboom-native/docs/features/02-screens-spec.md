@@ -8,6 +8,11 @@ All screens read/write through the offline data layer (`fetchTable`,
 `insertRow`, `updateRow`, `deleteRow`) via TanStack Query, scoped by the active
 profile from `useProfile`.
 
+> Visual parity: build every screen to match the web pixel-for-pixel using the
+> tokens, glass materials, typography, card patterns, and chart styling in
+> `docs/features/04-design-system.md`. Each screen's "Web ref" file is the
+> authoritative layout - open it and reproduce its structure and spacing.
+
 ## 1. Dashboard - `/(app)/(tabs)/dashboard`
 
 - Purpose: net worth headline, asset allocation, spending breakdown, net worth
@@ -98,8 +103,14 @@ profile from `useProfile`.
 - Data: local prefs + `profiles`; deletion spans all tables.
 - Hooks: `use-currency`, theme, biometric (`docs/native/02-biometric-lock.md`).
 - Web ref: `src/app/dashboard/settings/page.tsx`.
-- Note: account deletion must remove ALL user data (Apple requirement) - see
-  `docs/release/03-privacy-terms.md`.
+- Account deletion (Apple 5.1.1(v), required): the app calls
+  `POST ${EXPO_PUBLIC_API_BASE_URL}/api/account/delete` with the Clerk Bearer
+  token (one server call wipes all tables + the Clerk user, including the
+  server-only `notifications`/`push_subscriptions` the app can't reach via RLS),
+  then runs `clearAllStores()` and `signOut()` locally. Endpoint defined in
+  `docs/backend/01-main-repo-changes.md` (section 6); data scope in
+  `docs/release/03-privacy-terms.md`. Requires connectivity - disable the button
+  and explain when offline.
 
 ## 13. Calculators - `/(app)/calculators` + `/(app)/calculators/[slug]`
 

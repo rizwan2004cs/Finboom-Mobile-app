@@ -81,6 +81,20 @@ These 11 tables are cached locally (the `DATA_STORES` registry in
   via `device_tokens` (new) and reads the in-app bell via a direct query if
   needed. See `docs/native/01-push-notifications.md`.
 
+### exchange_rates
+- Columns: `base_currency text`, `target_currency text`, `rate numeric`,
+  `fetched_at timestamptz`. The web `use-currency.tsx` reads rows where
+  `base_currency = 'INR'` (rate = units of target per 1 INR) and ships
+  `FALLBACK_RATES` for when the table is empty or the device is offline.
+- Not in `DATA_STORES`, so it isn't part of the normal sync. Amounts are stored
+  in INR and converted at display time, so **offline currency conversion needs
+  rates available offline**. Port plan: when online, after fetching
+  `exchange_rates`, persist the rate map + `fetched_at` to AsyncStorage; on
+  launch/offline, load that cached map (falling back to the bundled
+  `FALLBACK_RATES` only if nothing is cached). This keeps multi-currency totals
+  correct offline instead of silently using stale fallback values. The selected
+  display currency (web: `localStorage "finboom-currency"`) moves to AsyncStorage.
+
 ## TypeScript types
 
 Reuse the shared types from the web app's `src/lib/types.ts` verbatim - they

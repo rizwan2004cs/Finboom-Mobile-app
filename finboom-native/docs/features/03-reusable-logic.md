@@ -19,21 +19,40 @@ A grep of `src/lib/finance/*` for `window`/`document`/`navigator`/
 
 Tests can run under Jest (jest-expo) or Vitest; the math is environment-agnostic.
 
+> Hermes / Intl caveat (verify early): `format.ts` is user-facing money. If it
+> uses `Intl.NumberFormat` / `toLocaleString` for currency, validate output on
+> **both** iOS and Android - Hermes (Expo's default engine) has historically
+> shipped a limited `Intl` with locale differences across platforms. If results
+> diverge from web, either enable the Intl-enabled Hermes variant or add a
+> polyfill (`@formatjs/intl-numberformat` + locale data). This is "copied
+> verbatim" code, so confirm parity before relying on it.
+
 ## Port with small swaps
 
 The offline engine - swap storage + connectivity only (see
 `docs/architecture/02-offline-first-sync.md`):
 
-- `src/lib/offline/db.ts` -> `sqlite.ts` (expo-sqlite; same function surface)
+- `src/lib/offline/db.ts` -> `sqlite.ts` (expo-sqlite; same function surface).
+  This is effectively a rewrite against expo-sqlite's async API, not a small swap
+  (the web uses raw IndexedDB with `onupgradeneeded` versioned migrations).
 - `src/lib/offline/queue.ts` -> copied almost verbatim
-- `src/lib/offline/data.ts` -> copied; `isOnline()` becomes async (NetInfo)
-- `src/lib/offline/sync.ts` -> copied; NetInfo + AppState instead of window events
+- `src/lib/offline/data.ts` -> copied, but swap THREE browser globals (verified
+  in the web source): `navigator.onLine` -> NetInfo (async `isOnline`),
+  `crypto.randomUUID()` -> `expo-crypto` + `react-native-get-random-values`, and
+  `window.dispatchEvent(CustomEvent)` -> an RN event emitter. See
+  `docs/architecture/02-offline-first-sync.md`.
+- `src/lib/offline/sync.ts` -> copied; NetInfo + AppState instead of window
+  `online`/`offline` events and `navigator.onLine` in the retry scheduler.
 - `src/lib/offline/index.ts` -> re-export barrel
 
 Hooks (port, adjust imports for RN):
 
 - `src/hooks/use-profile.tsx` -> RN context (AsyncStorage for active profile id)
-- `src/hooks/use-currency.tsx` -> RN context
+- `src/hooks/use-currency.tsx` -> RN context; swap `localStorage` for AsyncStorage
+  (selected currency) and cache the `exchange_rates` map to AsyncStorage so
+  conversions work offline (see `docs/architecture/03-data-model.md`). Note it
+  uses `new Intl.NumberFormat(... style:"currency")` - subject to the Hermes Intl
+  caveat below.
 - `src/hooks/use-auth.tsx` -> wrap `@clerk/clerk-expo` + offline cached identity
 - `src/hooks/use-offline-query.ts`, `use-offline-mutation.ts` -> TanStack wiring
 

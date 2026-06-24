@@ -19,24 +19,45 @@ directory with file-based routing.
 ## Install dependencies
 
 ```bash
-# styling
-npx expo install nativewind tailwindcss react-native-reanimated react-native-safe-area-context
+# styling + gestures (reanimated & gesture-handler are required by charts,
+# bottom-sheet, and NativeWind animations)
+npx expo install nativewind tailwindcss react-native-reanimated \
+  react-native-gesture-handler react-native-safe-area-context
+# fonts (Inter, per theming below)
+npx expo install expo-font @expo-google-fonts/inter
 # auth
 npx expo install @clerk/clerk-expo expo-secure-store expo-web-browser expo-auth-session
-# data + offline
-npx expo install @supabase/supabase-js @react-native-async-storage/async-storage \
-  expo-sqlite @react-native-community/netinfo @tanstack/react-query
+# data + offline (react-native-url-polyfill is required by supabase-js on RN)
+npx expo install @supabase/supabase-js react-native-url-polyfill \
+  @react-native-async-storage/async-storage expo-sqlite \
+  @react-native-community/netinfo @tanstack/react-query
 # ui
-npx expo install lucide-react-native react-native-svg victory-native expo-blur expo-linear-gradient
+npx expo install lucide-react-native react-native-svg expo-blur expo-linear-gradient
+# charts: pick ONE (see docs/overview/02-tech-stack.md). victory-native (Skia):
+npx expo install victory-native @shopify/react-native-skia
+#   ...or react-native-gifted-charts (uses svg + linear-gradient, already above):
+# npx expo install react-native-gifted-charts
+# optional: bottom-sheet for the "More" slide-up (needs gesture-handler + reanimated)
+npx expo install @gorhom/bottom-sheet
 # native features
-npx expo install expo-notifications expo-device expo-local-authentication expo-haptics
+npx expo install expo-notifications expo-device expo-local-authentication \
+  expo-haptics expo-splash-screen
 ```
+
+> New Architecture: Expo SDK 53 enables the New Architecture by default. Verify
+> your chosen chart library and `@gorhom/bottom-sheet` versions are New-Arch
+> compatible (they are in recent releases); pin versions once the build is green.
+> Remember to add `react-native-gesture-handler` at the top of the entry file and
+> keep the `react-native-reanimated/plugin` LAST in `babel.config.js`.
 
 ## NativeWind (Tailwind for RN)
 
 - `tailwind.config.js`: set `content` to `["./app/**/*.{tsx,ts}", "./src/**/*.{tsx,ts}"]`
-  and port the color tokens from the web `globals.css` (light `#e8eaf0`, dark
-  `#0a0a0a`, accent green `#34c759`, plus the grays used in the UI).
+  and port the EXACT color tokens from the web `globals.css` (light background
+  `#f5f5f7`, dark `#000000`, ink `#1d1d1f`; the palette is monochrome, not green).
+  The full token table, glass material values, and the native Liquid Glass
+  recreation strategy are in `docs/features/04-design-system.md` - follow that
+  doc for all theming.
 - Add the NativeWind Babel preset and Metro config per NativeWind v4 docs.
 - Create `global.css` with the `@tailwind` directives and import it in the root
   layout.
@@ -87,11 +108,16 @@ See `docs/features/01-navigation.md` for the navigation mapping and
 
 ## app.config.ts
 
-Define: `name`, `slug`, `scheme: "finboom"` (deep links), `ios.bundleIdentifier`
-and `android.package` = `com.finboom.app`, `icon`, `splash`, and the config
-plugins (`expo-notifications`, `expo-secure-store`, `expo-local-authentication`).
-Declare iOS `UIBackgroundModes: ["remote-notification"]` and required
-permissions.
+There is a single canonical `app.config.ts` in
+`docs/release/01-icons-splash.md` ("Canonical app.config.ts") - use that as the
+one source of truth. At minimum it must define: `name`, `slug`,
+`scheme: "finboom"` (deep links), `ios.bundleIdentifier` and `android.package` =
+`com.finboom.app`, `version`, `icon`, `splash`, `orientation: "portrait"`,
+`userInterfaceStyle: "automatic"`, `extra.eas.projectId` (required for push
+tokens), and the config plugins (`expo-notifications`, `expo-secure-store`,
+`expo-local-authentication`, `expo-splash-screen`). Declare iOS
+`UIBackgroundModes: ["remote-notification"]` and the `NSFaceIDUsageDescription`
+string (required for Face ID).
 
 ## Run on a device (dev client, not Expo Go)
 

@@ -71,14 +71,35 @@ fallback logic from `src/hooks/use-auth.tsx`:
 
 ## Sign out
 
-Clear everything to prevent data leaking across accounts on a shared device:
+Clear everything to prevent data leaking across accounts on a shared device.
+Unregister the push token first, while the Clerk token is still valid:
 
 ```ts
+// 1. Stop pushes to this device (needs a valid Clerk token, so do it first).
+try {
+  await fetch(`${API_BASE}/api/push/register-device`, {
+    method: "DELETE",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${await getClerkToken()}`,
+    },
+    body: JSON.stringify({ token: await getStoredPushToken() }),
+  });
+} catch {
+  // best-effort: if offline, the token is pruned later via DeviceNotRegistered
+}
+
+// 2. Wipe local state and end the session.
 await clearCachedUser();      // remove cached identity
 await clearAllStores();       // wipe offline SQLite cache + queue
 await signOut();              // Clerk
 router.replace("/(auth)/login");
 ```
+
+`API_BASE` is `EXPO_PUBLIC_API_BASE_URL` (see
+`docs/foundation/03-data-layer-supabase.md`). If the device is offline at
+sign-out, the stale token is cleaned up server-side on the next push via the
+`DeviceNotRegistered` receipt (see `docs/backend/01-main-repo-changes.md`).
 
 ## Clerk <-> Supabase
 

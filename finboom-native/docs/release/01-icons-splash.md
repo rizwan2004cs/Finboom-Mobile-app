@@ -13,29 +13,58 @@ the web/Capacitor flow.
 Export from the existing web SVGs (`public/icons/icon-512.svg`,
 `icon-512-light.svg`) at high resolution using Inkscape or any SVG-to-PNG tool.
 
-## app.config.ts
+## Canonical app.config.ts
+
+This is the single source of truth for app configuration (other docs reference
+it instead of redefining pieces). Fill in `extra.eas.projectId` after
+`eas init`.
 
 ```ts
 export default {
   expo: {
+    name: "FinBoom",
+    slug: "finboom",
+    scheme: "finboom",                 // deep links (notification taps)
+    version: "1.0.0",
+    orientation: "portrait",           // matches the web portrait-primary manifest
+    userInterfaceStyle: "automatic",   // light/dark
     icon: "./assets/icon.png",
     splash: {
       image: "./assets/splash.png",
       resizeMode: "contain",
-      backgroundColor: "#e8eaf0",
+      backgroundColor: "#f5f5f7",
+    },
+    ios: {
+      bundleIdentifier: "com.finboom.app",
+      supportsTablet: true,
+      infoPlist: {
+        // Required because the app uses Face ID (expo-local-authentication).
+        NSFaceIDUsageDescription:
+          "FinBoom uses Face ID to unlock the app and protect your financial data.",
+        // Required so closed-app push is delivered.
+        UIBackgroundModes: ["remote-notification"],
+      },
     },
     android: {
+      package: "com.finboom.app",
       adaptiveIcon: {
         foregroundImage: "./assets/adaptive-icon.png",
-        backgroundColor: "#e8eaf0",
+        backgroundColor: "#f5f5f7",
       },
-      package: "com.finboom.app",
     },
-    ios: { bundleIdentifier: "com.finboom.app" },
-    userInterfaceStyle: "automatic", // light/dark
     plugins: [
-      ["expo-splash-screen", { backgroundColor: "#e8eaf0", image: "./assets/splash.png", dark: { backgroundColor: "#0a0a0a" } }],
+      "expo-secure-store",
+      "expo-local-authentication",
+      ["expo-splash-screen", {
+        backgroundColor: "#f5f5f7",
+        image: "./assets/splash.png",
+        dark: { backgroundColor: "#000000" },
+      }],
+      ["expo-notifications", { icon: "./assets/notification-icon.png" }],
     ],
+    extra: {
+      eas: { projectId: "<from `eas init`>" }, // required by getExpoPushTokenAsync
+    },
   },
 };
 ```

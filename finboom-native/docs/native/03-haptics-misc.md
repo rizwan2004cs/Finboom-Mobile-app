@@ -19,7 +19,8 @@ confirmations.
 ## Status bar (expo-status-bar)
 
 - Use `<StatusBar style="auto" />` so it adapts to light/dark.
-- Match the themed background (`#e8eaf0` light, `#0a0a0a` dark).
+- Match the themed background (`#f5f5f7` light, `#000000` dark - see
+  `docs/features/04-design-system.md`).
 
 ## Splash screen (expo-splash-screen)
 

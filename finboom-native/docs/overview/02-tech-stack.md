@@ -15,7 +15,8 @@ versions below are floors, not exact pins.
 ## UI & styling
 
 - **NativeWind v4** - Tailwind CSS for React Native. Lets us port the existing
-  Tailwind class vocabulary and color tokens (e.g. `#e8eaf0`, dark `#0a0a0a`).
+  Tailwind class vocabulary and the exact color tokens (light `#f5f5f7`, dark
+  `#000000`, ink `#1d1d1f`; monochrome). See `docs/features/04-design-system.md`.
 - **lucide-react-native** - the same icon set the web app uses
   (`lucide-react`), so iconography matches exactly.
 - **react-native-svg** - dependency for icons/charts.
@@ -49,9 +50,12 @@ versions below are floors, not exact pins.
 
 ## Charts
 
-- **victory-native** (Skia-based) OR **react-native-gifted-charts**. These
-  replace **Recharts** (web-only). Pie/allocation, bar/spending, and line/trend
-  charts all have direct equivalents.
+- **victory-native** (Skia-based; requires `@shopify/react-native-skia`) is the
+  pick. It replaces **Recharts** (web-only) and can reproduce the web's exact
+  donut/line/bar dimensions and the monochrome grayscale palette (see
+  `docs/features/04-design-system.md`). (`react-native-gifted-charts` is a
+  lighter SVG-based alternative if Skia proves heavy, but standardize on one.)
+  Pie/allocation, bar/spending, and line/trend charts all have direct equivalents.
 
 ## Native capabilities
 

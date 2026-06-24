@@ -44,6 +44,8 @@ Read in order; each doc ends with a Definition of Done.
   - `01-navigation.md` - Expo Router tabs + More + deep links
   - `02-screens-spec.md` - every screen with data sources and web refs
   - `03-reusable-logic.md` - exact files to copy vs port vs rewrite
+  - `04-design-system.md` - literal UI parity: Liquid Glass tokens, materials,
+    typography, components, charts (read before building any screen)
 - `docs/native/`
   - `01-push-notifications.md` - expo-notifications end-to-end
   - `02-biometric-lock.md` - Face ID / Touch ID / PIN lock
@@ -58,8 +60,12 @@ Read in order; each doc ends with a Definition of Done.
 ## What is reused from the web app
 
 - Copied verbatim: `src/lib/finance/*`, `src/lib/types.ts` (no browser APIs).
-- Ported with a storage/connectivity swap: `src/lib/offline/*`.
-- Rebuilt natively: all UI/screens and charts.
+- Ported with a storage/connectivity swap: `src/lib/offline/*` (plus a few
+  browser-global swaps - see `docs/architecture/02-offline-first-sync.md`).
+- Rebuilt natively but **visually identical**: all UI/screens and charts are
+  reimplemented in React Native to reproduce the web's "Liquid Glass" look
+  pixel-for-pixel (React DOM can't run on native, but the design is matched
+  exactly - see `docs/features/04-design-system.md`).
 - Backend: reused as-is; only `device_tokens` + a push route are added.
 
 See `docs/features/03-reusable-logic.md` for the full map.

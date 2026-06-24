@@ -84,10 +84,24 @@ interface QueuedMutation {
 }
 ```
 
-From `data.ts` (copy almost verbatim):
-`fetchTable`, `insertRow`, `updateRow`, `deleteRow`. Only change the `isOnline()`
-helper to use NetInfo and keep the same permanent-vs-transient error logic
-(`isPermanentError` -> queue only transient/network failures).
+From `data.ts` (copy, then swap a few web APIs):
+`fetchTable`, `insertRow`, `updateRow`, `deleteRow`. Keep the same
+permanent-vs-transient error logic (`isPermanentError` -> queue only
+transient/network failures). Web APIs in the current `data.ts` that must be
+swapped for RN (verified against `../finboom/src/lib/offline/data.ts`):
+
+- `isOnline()` uses `navigator.onLine` -> NetInfo (now async; see below).
+- `crypto.randomUUID()` (offline-insert temp id) is not available in Hermes by
+  default -> import `react-native-get-random-values` at app entry and use
+  `expo-crypto`'s `randomUUID()` (or `crypto.randomUUID` once the polyfill is
+  loaded).
+- `reportWriteError` uses `window.dispatchEvent(new CustomEvent(...))` to surface
+  a toast -> replace with an RN event mechanism (e.g. a tiny event emitter /
+  `DeviceEventEmitter`, or a Zustand/Context store the `WriteErrorToaster`
+  equivalent subscribes to). Keep the same "no write fails silently" guarantee.
+
+So it is "copy almost verbatim" in structure, but these three browser globals
+must be replaced, not just `isOnline()`.
 
 ## Sync algorithm (ported from sync.ts)
 
@@ -110,6 +124,21 @@ helper to use NetInfo and keep the same permanent-vs-transient error logic
 
 Constants to keep: `SYNC_COOLDOWN = 5s`, `RETRY_DELAYS = [3s, 8s, 20s]`,
 `MAX_RETRIES = 3`, `MAX_REPLAY_ATTEMPTS = 3`, `FULL_REFRESH_INTERVAL = 6h`.
+
+## Conflict resolution policy (explicit)
+
+The engine is **last-write-wins, client-wins on replay**: the queue is replayed
+*before* the delta pull, so a queued offline edit overwrites the server row, and
+the subsequent pull returns the now-updated server row. There is no field-level
+merge. This matches the web behavior - keep it. Consequences to accept:
+
+- A concurrent edit on another device made while offline can be overwritten by
+  the queued mutation when this device reconnects (whichever syncs later wins).
+- Deletes are absolute: a queued delete removes the server row even if it was
+  edited elsewhere meanwhile.
+
+If finer conflict handling is ever needed it belongs server-side; v1 keeps the
+simple, proven LWW model.
 
 ## Connectivity triggers (the RN swap)
 

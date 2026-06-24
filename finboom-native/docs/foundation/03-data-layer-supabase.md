@@ -7,28 +7,31 @@ internals.
 ## Supabase client (React Native)
 
 ```ts
-import "react-native-url-polyfill/auto";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import "react-native-url-polyfill/auto"; // supabase-js needs a URL polyfill on RN
 import { createClient } from "@supabase/supabase-js";
 
 export const supabase = createClient(
   process.env.EXPO_PUBLIC_SUPABASE_URL!,
   process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
   {
-    auth: {
-      storage: AsyncStorage,
-      autoRefreshToken: true,
-      persistSession: true,
-      detectSessionInUrl: false,   // no URL-based auth on native
-    },
-    // Forward the Clerk session token so Postgres RLS sees auth.jwt()->>'sub'
+    // Clerk is the identity provider. With `accessToken`, supabase-js runs in
+    // third-party-auth mode: it does NOT manage its own session, so the `auth`
+    // block (storage / autoRefreshToken / persistSession) must be omitted -
+    // those options are ignored here and `supabase.auth.*` methods will throw.
+    // Token lifecycle (refresh, expiry) is entirely Clerk's responsibility.
     accessToken: async () => (await getClerkToken()) ?? null,
   },
 );
 ```
 
 `getClerkToken()` mirrors the web client (`src/utils/supabase/client.ts`):
-return the active Clerk session token, or `null` if unavailable.
+return the active Clerk session token, or `null` if unavailable. Because Clerk
+owns refresh, return a *fresh* token each call (Clerk's `getToken()` caches and
+refreshes internally) rather than a stored copy.
+
+> Note: `react-native-url-polyfill` must be installed and imported before
+> `createClient`. AsyncStorage is **not** needed by this client (no Supabase
+> session is persisted); it is still used elsewhere (active profile id, etc.).
 
 Env: `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
 
@@ -67,6 +70,21 @@ differently and sync runs on foreground via AppState.
 - Reuse the web hook patterns in `src/hooks/use-offline-query.ts` and
   `use-offline-mutation.ts` as a starting point.
 
+### Background sync must invalidate the Query cache (important)
+
+The sync engine writes SQLite directly (`putAll`/`bulkPut`) and TanStack Query
+does not know those rows changed, so a background `fullSync` will not repaint the
+UI on its own. Bridge the two: when sync finishes a pull, invalidate affected
+keys.
+
+- Simplest: on the `synced` status transition, call
+  `queryClient.invalidateQueries()` (invalidate-all) from the OfflineProvider.
+- Finer-grained: have `pullAllData` report which tables changed and invalidate
+  only `[table]` keys (e.g. `queryClient.invalidateQueries({ queryKey: [table] })`).
+
+Without this, freshly pulled server data only appears after a manual refetch
+(navigation, pull-to-refresh), which looks like a stale-data bug.
+
 ## Provider order (app/_layout.tsx)
 
 ```
@@ -85,7 +103,16 @@ ClerkProvider
 EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_...
 EXPO_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
 EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+# Base URL of the deployed web app, used for endpoints the app calls directly
+# (push device registration, account deletion). No trailing slash.
+EXPO_PUBLIC_API_BASE_URL=https://<your-domain>
 ```
+
+`EXPO_PUBLIC_API_BASE_URL` is the `API_BASE` referenced by
+`docs/native/01-push-notifications.md` and the account-deletion flow in
+`docs/features/02-screens-spec.md`. Those web API routes are called
+cross-origin from the app, so ensure they permit the app's requests (CORS /
+`Authorization` header) - see `docs/backend/01-main-repo-changes.md`.
 
 ## DoD
 
