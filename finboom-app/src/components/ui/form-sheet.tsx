@@ -28,6 +28,7 @@ export function FormSheet({
   submitting,
   submitDisabled,
   onDelete,
+  error,
 }: {
   visible: boolean
   onClose: () => void
@@ -38,6 +39,8 @@ export function FormSheet({
   submitting?: boolean
   submitDisabled?: boolean
   onDelete?: () => void
+  /** A validation message shown above the submit button. */
+  error?: string | null
 }) {
   const t = useTheme()
   const insets = useSafeAreaInsets()
@@ -67,6 +70,10 @@ export function FormSheet({
           >
             {children}
           </ScrollView>
+
+          {error ? (
+            <Text style={[styles.error, { color: t.negative }]} accessibilityRole="alert">{error}</Text>
+          ) : null}
 
           <View style={[styles.footer, { paddingBottom: insets.bottom + 12, borderTopColor: t.border }]}>
             <BlurView intensity={30} tint={t.blurTint} style={StyleSheet.absoluteFill} />
@@ -123,6 +130,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   body: { padding: 20, gap: 16 },
+  error: { fontSize: 13, fontWeight: "500", paddingHorizontal: 20, paddingTop: 10 },
   footer: {
     flexDirection: "row",
     gap: 10,
