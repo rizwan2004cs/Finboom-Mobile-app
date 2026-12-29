@@ -43,6 +43,8 @@ export interface Transaction {
   date: string
   /** Cash / bank / credit-card account this money moved through (null = not tracked). */
   account_id?: string | null
+  /** Shared by the legs of one transfer between accounts. */
+  transfer_group_id?: string | null
   created_at: string
 }
 
