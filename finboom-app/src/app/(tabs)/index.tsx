@@ -3,15 +3,18 @@
 // spending this month and goals. All numbers come from lib/finance/dashboard.ts, which uses the same
 // helpers as the website, so the two always agree.
 
-import type { ReactNode } from "react"
+import { useState } from "react"
+import * as Haptics from "expo-haptics"
 import { View, Text, StyleSheet, RefreshControl, Pressable } from "react-native"
 import { useRouter } from "expo-router"
-import { BarChart3, ChevronRight } from "lucide-react-native"
+import { BarChart3, Camera, ChevronRight, Plus, Receipt, type LucideIcon } from "lucide-react-native"
 import { Screen } from "@/components/screen"
 import { GlassCard } from "@/components/ui/glass-card"
 import { Stat } from "@/components/ui/stat"
 import { DonutChart } from "@/components/charts/donut-chart"
 import { LineChart } from "@/components/charts/line-chart"
+import { AssetForm } from "@/components/forms/asset-form"
+import { TransactionForm } from "@/components/forms/transaction-form"
 import { useTheme } from "@/theme"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
@@ -65,7 +68,26 @@ function Line({ left, sub, right, rightColor }: { left: string; sub?: string; ri
   )
 }
 
+function QuickAction({ label, Icon, onPress }: { label: string; Icon: LucideIcon; onPress: () => void }) {
+  const t = useTheme()
+  return (
+    <Pressable
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
+        onPress()
+      }}
+      style={({ pressed }) => [styles.qa, { backgroundColor: t.glass, borderColor: t.border, opacity: pressed ? 0.7 : 1 }]}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+    >
+      <Icon size={20} color={t.ink} strokeWidth={1.7} />
+      <Text style={[styles.qaLabel, { color: t.inkMuted }]} numberOfLines={1}>{label}</Text>
+    </Pressable>
+  )
+}
+
 export default function DashboardScreen() {
+  const [sheet, setSheet] = useState<"expense" | "asset" | null>(null)
   const t = useTheme()
   const router = useRouter()
   const { user } = useUser()
@@ -105,6 +127,7 @@ export default function DashboardScreen() {
   const spend = d.spending
 
   return (
+    <>
     <Screen
       title={greeting}
       right={
@@ -117,6 +140,12 @@ export default function DashboardScreen() {
       }
     >
       <Text style={[styles.subtitle, { color: t.inkMuted }]}>Here&apos;s your financial overview</Text>
+
+      <View style={styles.qaRow}>
+        <QuickAction label="Log expense" Icon={Receipt} onPress={() => setSheet("expense")} />
+        <QuickAction label="Add asset" Icon={Plus} onPress={() => setSheet("asset")} />
+        <QuickAction label="Snapshot" Icon={Camera} onPress={go("/snapshots")} />
+      </View>
 
       <GlassCard elevated>
         <Text style={[styles.netLabel, { color: t.inkMuted }]}>Net Worth</Text>
@@ -274,11 +303,17 @@ export default function DashboardScreen() {
         </GlassCard>
       )}
     </Screen>
+    {sheet === "expense" && <TransactionForm visible onClose={() => setSheet(null)} />}
+    {sheet === "asset" && <AssetForm visible onClose={() => setSheet(null)} />}
+    </>
   )
 }
 
 const styles = StyleSheet.create({
   subtitle: { fontSize: 14, marginTop: -4 },
+  qaRow: { flexDirection: "row", gap: 10 },
+  qa: { flex: 1, alignItems: "center", gap: 6, paddingVertical: 12, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
+  qaLabel: { fontSize: 12, fontWeight: "500" },
   netLabel: { fontSize: 13, fontWeight: "500" },
   netValue: { fontSize: 38, fontWeight: "800", letterSpacing: -1, marginTop: 2 },
   change: { fontSize: 13, fontWeight: "600", marginTop: 4, marginBottom: 4 },
