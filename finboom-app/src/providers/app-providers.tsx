@@ -9,6 +9,7 @@ import { setSupabaseTokenGetter } from "@/supabase/client"
 import { ThemeProvider } from "@/theme"
 import { ToastProvider } from "@/components/toast"
 import { OfflineProvider } from "@/providers/offline-provider"
+import { NotificationsProvider } from "@/providers/notifications-provider"
 import { LegacyClaimGate } from "@/components/legacy-claim-gate"
 import { ProfileProvider } from "@/hooks/use-profile"
 import { CurrencyProvider } from "@/hooks/use-currency"
@@ -50,7 +51,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
               <OfflineProvider>
                 <LegacyClaimGate>
                   <ProfileProvider>
-                    <CurrencyProvider>{children}</CurrencyProvider>
+                    <CurrencyProvider>
+                      <NotificationsProvider>{children}</NotificationsProvider>
+                    </CurrencyProvider>
                   </ProfileProvider>
                 </LegacyClaimGate>
               </OfflineProvider>

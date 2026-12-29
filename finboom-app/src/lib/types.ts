@@ -189,11 +189,20 @@ export interface PartyTransaction {
 export interface AppNotification {
   id: string
   user_id: string
-  type: 'overdue_payment' | 'due_approaching' | 'goal_milestone' | 'large_transaction' | 'sip_reminder'
+  type:
+    | 'overdue_payment'
+    | 'due_approaching'
+    | 'goal_milestone'
+    | 'large_transaction'
+    | 'sip_reminder'
+    | 'budget_exceeded'
   title: string
   body: string
   data: Record<string, unknown>
   read: boolean
+  /** Cleared alerts stay as hidden tombstones so they are not generated again. */
+  hidden?: boolean
+  dedupe_key?: string
   created_at: string
 }
 

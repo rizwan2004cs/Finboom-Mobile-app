@@ -7,7 +7,7 @@ import { useState } from "react"
 import * as Haptics from "expo-haptics"
 import { View, Text, StyleSheet, RefreshControl, Pressable } from "react-native"
 import { useRouter } from "expo-router"
-import { BarChart3, Camera, ChevronRight, Plus, Receipt, type LucideIcon } from "lucide-react-native"
+import { Camera, ChevronRight, Plus, Receipt, type LucideIcon } from "lucide-react-native"
 import { Screen } from "@/components/screen"
 import { GlassCard } from "@/components/ui/glass-card"
 import { Stat } from "@/components/ui/stat"
@@ -130,11 +130,6 @@ export default function DashboardScreen() {
     <>
     <Screen
       title={greeting}
-      right={
-        <Pressable onPress={go("/analytics")} hitSlop={8}>
-          <BarChart3 size={20} color={t.ink} strokeWidth={1.8} />
-        </Pressable>
-      }
       refreshControl={
         <RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />
       }
