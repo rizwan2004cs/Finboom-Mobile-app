@@ -107,6 +107,21 @@ export interface Sip {
   updated_at: string
 }
 
+/** Marks a single SIP as paid/skipped for a calendar month (YYYY-MM). Same shape as the website. */
+export interface SipPayment {
+  id: string
+  user_id: string
+  sip_id: string
+  month: string
+  paid_date: string
+  amount?: number | null
+  transaction_id?: string | null
+  /** "skipped" = intentionally not invested this month; no expense row. Defaults to "paid". */
+  status?: "paid" | "skipped"
+  created_at: string
+  updated_at: string
+}
+
 export interface Snapshot {
   id: string
   user_id: string
