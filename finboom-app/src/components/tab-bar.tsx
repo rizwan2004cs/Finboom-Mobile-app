@@ -27,9 +27,11 @@ import {
   BarChart3,
   X,
   Landmark,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react-native"
 import { useTheme } from "@/theme"
+import { useAssistant } from "@/providers/assistant-context"
 
 const TABS: { name: string; label: string; icon: LucideIcon }[] = [
   { name: "index", label: "Home", icon: LayoutDashboard },
@@ -57,6 +59,7 @@ export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets()
   const router = useRouter()
   const [sheetOpen, setSheetOpen] = useState(false)
+  const assistant = useAssistant()
 
   const activeName = state.routes[state.index]?.name
 
@@ -72,6 +75,21 @@ export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
 
   return (
     <>
+      <View style={[styles.askWrap, { bottom: insets.bottom + 84 }]} pointerEvents="box-none">
+        <Pressable
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
+            assistant.open()
+          }}
+          style={[styles.ask, { backgroundColor: t.glassElevated, borderColor: t.border }]}
+          accessibilityRole="button"
+          accessibilityLabel="Ask FinBoom"
+        >
+          <BlurView intensity={50} tint={t.blurTint} style={StyleSheet.absoluteFill} />
+          <Sparkles size={16} color={t.ink} strokeWidth={1.8} />
+          <Text style={[styles.askText, { color: t.ink }]}>Ask FinBoom…</Text>
+        </Pressable>
+      </View>
       <View style={[styles.host, { paddingBottom: insets.bottom + 10 }]} pointerEvents="box-none">
         <View style={[styles.bar, { borderColor: t.border }]}>
           <BlurView intensity={60} tint={t.blurTint} style={StyleSheet.absoluteFill} />
@@ -140,6 +158,18 @@ export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
 }
 
 const styles = StyleSheet.create({
+  askWrap: { position: "absolute", left: 0, right: 0, alignItems: "center" },
+  ask: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 16,
+    height: 38,
+    borderRadius: 19,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: "hidden",
+  },
+  askText: { fontSize: 13, fontWeight: "600" },
   host: {
     position: "absolute",
     left: 0,

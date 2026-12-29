@@ -11,7 +11,7 @@ import { useCurrency } from "@/hooks/use-currency"
 import { useOfflineQuery } from "@/hooks/use-offline-query"
 import { useInsertMutation, useUpdateMutation, useDeleteMutation } from "@/hooks/use-offline-mutation"
 import { insertRow } from "@/lib/offline"
-import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/constants"
+import { CREDIT_CARD_BILL_CATEGORY, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/constants"
 import { isCreditCard } from "@/lib/finance/accounts"
 import {
   accountTagError,
@@ -98,7 +98,9 @@ export function TransactionForm({
   ]
   const validAccountId = accounts.some((a) => a.id === accountId) ? accountId : ""
 
-  const categories = type === "income" ? INCOME_CATEGORIES : EXPENSE_CATEGORIES
+  // Card bill payments are recorded from Cash & Bank, never as a plain expense.
+  const pickableExpense = EXPENSE_CATEGORIES.filter((c) => c.id !== CREDIT_CARD_BILL_CATEGORY)
+  const categories = type === "income" ? INCOME_CATEGORIES : pickableExpense
   const categoryOptions = categories.map((c) => ({ id: c.id, label: c.label }))
   const partyOptions = [{ id: "", label: "For myself" }, ...parties.map((p) => ({ id: p.id, label: p.name }))]
 
