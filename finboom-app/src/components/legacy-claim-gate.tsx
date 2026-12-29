@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { useAuth as useClerkAuth } from "@clerk/clerk-expo"
@@ -21,6 +21,9 @@ export function LegacyClaimGate({ children }: { children: ReactNode }) {
   const t = useTheme()
   const userId = user?.id
   const [doneFor, setDoneFor] = useState<string | null>(null)
+  // getToken's identity changes every render; a ref keeps the effect below from restarting each time.
+  const getTokenRef = useRef(getToken)
+  getTokenRef.current = getToken
 
   useEffect(() => {
     if (!userId) return
@@ -34,7 +37,7 @@ export function LegacyClaimGate({ children }: { children: ReactNode }) {
     ;(async () => {
       try {
         if (await AsyncStorage.getItem(claimFlagKey(userId))) return
-        const result = await requestLegacyClaim(API_BASE, () => getToken(), controller.signal)
+        const result = await requestLegacyClaim(API_BASE, () => getTokenRef.current(), controller.signal)
         if (result && isFinalClaimResult(result)) {
           await AsyncStorage.setItem(claimFlagKey(userId), "1")
         }
@@ -51,7 +54,7 @@ export function LegacyClaimGate({ children }: { children: ReactNode }) {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [userId, getToken])
+  }, [userId])
 
   if (userId && doneFor !== userId) {
     return (

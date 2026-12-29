@@ -38,6 +38,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const [rows, setRows] = useState<AppNotification[]>([])
   const inFlight = useRef<Promise<void> | null>(null)
   const userId = user?.id
+  // Clerk's getToken changes identity on every render; keep the latest in a ref so effects and callbacks
+  // that use it stay stable (otherwise the polling effect below re-runs on every render).
+  const getTokenRef = useRef(getToken)
+  getTokenRef.current = getToken
 
   const load = useCallback(async () => {
     if (!userId) return
@@ -54,7 +58,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const check = useCallback(async () => {
     if (!API_BASE) return
     try {
-      const token = await getToken()
+      const token = await getTokenRef.current()
       if (!token) return
       await fetch(`${API_BASE.replace(/\/$/, "")}/api/notifications/check`, {
         method: "POST",
@@ -63,7 +67,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     } catch {
       // offline
     }
-  }, [getToken])
+  }, [])
 
   const refresh = useCallback(async () => {
     if (inFlight.current) return inFlight.current
@@ -81,7 +85,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!userId) {
-      setRows([])
+      // Only change state when there is something to clear, so signed-out renders don't loop.
+      setRows((prev) => (prev.length ? [] : prev))
       return
     }
     refresh()
