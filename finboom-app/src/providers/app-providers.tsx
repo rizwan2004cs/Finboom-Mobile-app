@@ -1,5 +1,5 @@
 // Root provider stack. Order matters:
-// Clerk > (token bridge) > Query > Theme > Toast > Offline > Profile > Currency.
+// Clerk > (token bridge) > Query > Theme > Toast > Offline > Legacy claim > Profile > Currency.
 
 import { useEffect, type ReactNode } from "react"
 import { ClerkProvider, useAuth as useClerkAuth } from "@clerk/clerk-expo"
@@ -9,6 +9,7 @@ import { setSupabaseTokenGetter } from "@/supabase/client"
 import { ThemeProvider } from "@/theme"
 import { ToastProvider } from "@/components/toast"
 import { OfflineProvider } from "@/providers/offline-provider"
+import { LegacyClaimGate } from "@/components/legacy-claim-gate"
 import { ProfileProvider } from "@/hooks/use-profile"
 import { CurrencyProvider } from "@/hooks/use-currency"
 import { WriteErrorToaster } from "@/components/write-error-toaster"
@@ -47,9 +48,11 @@ export function AppProviders({ children }: { children: ReactNode }) {
             <ToastProvider>
               <WriteErrorToaster />
               <OfflineProvider>
-                <ProfileProvider>
-                  <CurrencyProvider>{children}</CurrencyProvider>
-                </ProfileProvider>
+                <LegacyClaimGate>
+                  <ProfileProvider>
+                    <CurrencyProvider>{children}</CurrencyProvider>
+                  </ProfileProvider>
+                </LegacyClaimGate>
               </OfflineProvider>
             </ToastProvider>
           </ThemeProvider>
