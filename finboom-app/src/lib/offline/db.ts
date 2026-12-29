@@ -25,6 +25,7 @@ export const DATA_STORES = [
   "profiles",
   "health_checks",
   "sips",
+  "accounts",
 ] as const
 
 export type DataStore = (typeof DATA_STORES)[number]

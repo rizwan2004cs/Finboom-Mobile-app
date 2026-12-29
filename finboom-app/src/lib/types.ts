@@ -41,7 +41,27 @@ export interface Transaction {
   currency: string
   description?: string
   date: string
+  /** Cash / bank / credit-card account this money moved through (null = not tracked). */
+  account_id?: string | null
   created_at: string
+}
+
+/** Cash, bank and credit-card accounts. Same shape as the website's accounts table. */
+export interface Account {
+  id: string
+  user_id: string
+  profile_id?: string | null
+  name: string
+  type: 'bank' | 'cash' | 'credit_card'
+  /** For credit cards an outstanding amount is a NEGATIVE opening balance. */
+  opening_balance: number
+  opening_date: string
+  /** Credit cards only. */
+  credit_limit?: number | null
+  /** Credit cards only: day of month the bill is due (1-31). */
+  bill_due_day?: number | null
+  created_at: string
+  updated_at: string
 }
 
 export interface Budget {

@@ -91,3 +91,8 @@ export const CURRENCIES = [
   { code: 'JPY', symbol: '¥', name: 'Japanese Yen' },
   { code: 'CHF', symbol: 'Fr', name: 'Swiss Franc' },
 ] as const
+
+// Transactions that only move money between your own accounts, or correct a balance. They change
+// account balances but are not real income or spending. Same values as the website.
+export const TRANSFER_CATEGORY = 'transfer'
+export const ADJUSTMENT_CATEGORY = 'adjustment'

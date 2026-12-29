@@ -26,6 +26,7 @@ import {
   Settings,
   BarChart3,
   X,
+  Landmark,
   type LucideIcon,
 } from "lucide-react-native"
 import { useTheme } from "@/theme"
@@ -39,6 +40,7 @@ const TABS: { name: string; label: string; icon: LucideIcon }[] = [
 
 const MORE_ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
+  { href: "/accounts", label: "Cash & Bank", icon: Landmark },
   { href: "/budget", label: "Budget", icon: PiggyBank },
   { href: "/parties", label: "Parties", icon: HandCoins },
   { href: "/goals", label: "Goals", icon: Target },
