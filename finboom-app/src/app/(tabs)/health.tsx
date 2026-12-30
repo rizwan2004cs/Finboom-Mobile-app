@@ -2,7 +2,6 @@
 // the three essentials (term cover, health cover, emergency fund), save, then actions and recommendations.
 // The score comes from the website's own lib/finance/wealth-check.ts.
 
-import { goBack } from "@/lib/go-back"
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { StyleSheet, View } from "react-native"
 import { useRouter } from "expo-router"
@@ -175,7 +174,7 @@ export default function HealthScreen() {
   const need = derived ? fund.monthlyExpense : health.monthly_expenses
 
   return (
-    <Screen loading={transactionsPending || assetsPending || liabilitiesPending || accountsPending || rowsPending} skeleton="health" title="Financial Health Check" subtitle="Are you financially protected?" onBack={goBack}>
+    <Screen loading={transactionsPending || assetsPending || liabilitiesPending || accountsPending || rowsPending} skeleton="health" title="Financial Health Check" subtitle="Are you financially protected?">
       <GlassCard padding={20}>
         <View style={styles.hero}>
           <Gauge score={check.score} />

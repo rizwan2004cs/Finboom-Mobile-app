@@ -1,6 +1,5 @@
 // Blog list: category filter, search, a featured latest post, then pages of cards, like the website.
 
-import { goBack } from "@/lib/go-back"
 import { useState } from "react"
 import { RefreshControl, ScrollView, StyleSheet, TextInput, View } from "react-native"
 import { useRouter } from "expo-router"
@@ -40,7 +39,6 @@ export default function BlogScreen() {
       key={`${category}-${current}`}
       title="Blog"
       subtitle="Financial tips and guides for India"
-      onBack={goBack}
       right={isAdmin ? <HeadingButton Icon={SlidersHorizontal} label="Manage blog" onPress={() => router.navigate("/blog-admin" as never)} /> : undefined}
       refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={t.inkMuted} />}
     >

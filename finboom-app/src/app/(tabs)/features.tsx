@@ -15,7 +15,6 @@ import { useUser } from "@/hooks/use-auth"
 import { useDeleteMutation, useInsertMutation, useUpdateMutation } from "@/hooks/use-offline-mutation"
 import { useOfflineQuery } from "@/hooks/use-offline-query"
 import { useOffline } from "@/providers/offline-provider"
-import { goBack } from "@/lib/go-back"
 import type { FeatureIdea } from "@/lib/types"
 
 type Status = FeatureIdea["status"]
@@ -42,7 +41,6 @@ export default function FeaturesScreen() {
         loading={ideasPending} skeleton="list"
         title="Feature Board"
         subtitle={ideas.length ? `${open} open idea${open === 1 ? "" : "s"} of ${ideas.length}` : "Jot down features you want to build later"}
-        onBack={goBack}
         right={<HeadingButton Icon={Plus} label="Add idea" primary onPress={() => setForm({ editing: null })} />}
         refreshControl={<RefreshControl refreshing={sync === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />}
       >

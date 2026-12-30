@@ -27,7 +27,7 @@ export function BarChart({ data }: { data: BarDatum[] }) {
             <View
               style={[
                 styles.fill,
-                { width: `${Math.max(2, (d.value / max) * 100)}%`, backgroundColor: d.color ?? t.ink },
+                { width: d.value > 0 ? `${Math.max(2, (d.value / max) * 100)}%` : 0, backgroundColor: d.color ?? t.ink },
               ]}
             />
           </View>

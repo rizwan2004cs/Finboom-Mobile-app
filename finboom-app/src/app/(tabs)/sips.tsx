@@ -1,6 +1,5 @@
 // SIPs, laid out like the website: total in the heading, this month's checklist, then one card per SIP.
 
-import { goBack } from "@/lib/go-back"
 import { useState } from "react"
 import { Alert, RefreshControl, StyleSheet, View } from "react-native"
 import { useRouter } from "expo-router"
@@ -50,7 +49,6 @@ export default function SipsScreen() {
         loading={sipsPending || paymentsPending} skeleton="list"
         title="SIPs"
         subtitle={active.length ? `${formatCompact(monthly)}/mo across ${active.length} active` : "Track your recurring investments"}
-        onBack={goBack}
         right={<HeadingButton Icon={Plus} label="Add SIP" primary onPress={() => setForm({ editing: null })} />}
         refreshControl={<RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />}
       >

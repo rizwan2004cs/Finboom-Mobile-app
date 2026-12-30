@@ -9,6 +9,7 @@ import { Text } from "@/components/ui/text"
 import { Lock } from "lucide-react-native"
 import { useTheme } from "@/theme"
 import { BrandLoader } from "@/components/brand-loader"
+import { HideSplash } from "@/components/hide-splash"
 import { PinPad } from "@/components/security/pin-pad"
 import {
   hasPin,
@@ -166,6 +167,7 @@ export function PinLockGate({ children }: { children: React.ReactNode }) {
 
   return (
     <View style={styles.fill}>
+      <HideSplash />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: t.canvas }]} />
       <View style={styles.center}>
         <View style={[styles.logo, { backgroundColor: t.glass, borderColor: t.border }]}>

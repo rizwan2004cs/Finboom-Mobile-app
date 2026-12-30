@@ -1,5 +1,5 @@
-// The website's logo loader: the "F" tile, the name and three pulsing dots. The app's only full-screen
-// loading state, so launch, sign-in and account setup read as one wait.
+// The website's logo loader: the "F" tile, the name and three pulsing dots. Covers sign-in and account
+// setup; during launch the phone's splash is still on top (see hide-splash.tsx).
 
 import { StyleSheet, View } from "react-native"
 import { Breathe } from "@/components/ui/skeleton"

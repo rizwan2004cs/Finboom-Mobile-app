@@ -1,18 +1,16 @@
 // An article, laid out like the website's reader, with Share and a "Keep Reading" list.
 
-import { goBack } from "@/lib/go-back"
 import { useMemo, useRef } from "react"
 import { Image, Share, StyleSheet, View, type ScrollView } from "react-native"
 import { useLocalSearchParams } from "expo-router"
-import { ChevronLeft, FileQuestion, Share2, WifiOff } from "lucide-react-native"
-import { Screen } from "@/components/screen"
+import { FileQuestion, Share2, WifiOff } from "lucide-react-native"
+import { HeadingButton, Screen } from "@/components/screen"
 import { SectionMarker } from "@/components/blog/section-marker"
 import { blockText, PostBody, sectionKey } from "@/components/blog/post-body"
 import { Zoomable } from "@/components/blog/zoomable"
 import { PostListCard } from "@/components/blog/post-card"
 import { ScreenSkeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Pressable } from "@/components/ui/pressable"
 import { Text } from "@/components/ui/text"
 import { RADIUS, useTheme } from "@/theme"
 import { BLOG_CATEGORY_LABELS, imageUrl, postDate, readingMinutes, SITE, usePost } from "@/lib/blog/posts"
@@ -40,28 +38,11 @@ export default function BlogPostScreen() {
     <Screen
       key={slug}
       title="Blog"
-      hideHeading
+      right={post ? <HeadingButton Icon={Share2} label="Share" onPress={() => { Share.share({ title: post.title, message: `${post.title}\n${SITE}/blog/${post.slug}` }).catch(() => {}) }} /> : undefined}
       scrollRef={scroll}
       onScrollY={(y) => track.current?.(y)}
       overlay={<SectionMarker key={slug} sections={sections} tops={tops} track={track} onJump={(y) => scroll.current?.scrollTo({ y, animated: true })} />}
     >
-      <View style={styles.bar}>
-        <Pressable onPress={goBack} hitSlop={10} style={styles.barBtn} accessibilityRole="button">
-          <ChevronLeft size={18} color={t.inkMuted} />
-          <Text style={[styles.barText, { color: t.inkMuted }]}>Back</Text>
-        </Pressable>
-        {post && (
-          <Pressable
-            onPress={() => Share.share({ title: post.title, message: `${post.title}\n${SITE}/blog/${post.slug}` }).catch(() => {})}
-            hitSlop={10}
-            style={styles.barBtn}
-            accessibilityRole="button"
-          >
-            <Share2 size={16} color={t.inkMuted} />
-            <Text style={[styles.barText, { color: t.inkMuted }]}>Share</Text>
-          </Pressable>
-        )}
-      </View>
       {isLoading ? (
         <ScreenSkeleton kind="article" />
       ) : isError ? (
@@ -94,9 +75,6 @@ export default function BlogPostScreen() {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  barBtn: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 36 },
-  barText: { fontSize: 14, fontWeight: "500" },
   head: { gap: 10 },
   meta: { fontSize: 11, lineHeight: 16 },
   title: { fontSize: 27, fontWeight: "700", lineHeight: 33, letterSpacing: -0.6 },

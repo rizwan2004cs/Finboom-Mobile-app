@@ -56,7 +56,7 @@ export default function PartyScreen() {
 
   if (!party) {
     return (
-      <Screen title="Party" onBack={goBack} loading={isLoading}>
+      <Screen title="Party" loading={isLoading}>
         <EmptyState icon={UserX} title="Party not found" subtitle="It may have been deleted." />
       </Screen>
     )
@@ -68,7 +68,6 @@ export default function PartyScreen() {
         key={id}
         title={party.name}
         subtitle={[party.phone, party.notes].filter(Boolean).join(" · ") || undefined}
-        onBack={goBack}
         right={
           <>
             <HeadingButton Icon={Pencil} label="Edit party" onPress={() => setEditing(true)} />

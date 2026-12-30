@@ -14,7 +14,6 @@ import { RADIUS } from "@/theme"
 import { useBlogAdmin } from "@/hooks/use-blog-admin"
 import { BLOG_CATEGORY_LABELS } from "@/lib/blog/posts"
 import { markdownToPortableText, slugify } from "@/lib/blog/markdown-to-portable-text"
-import { goBack } from "@/lib/go-back"
 
 interface Draft {
   title: string
@@ -42,7 +41,7 @@ export default function NewPostScreen() {
 
   if (!isAdmin) {
     return (
-      <Screen title="Write a Post" onBack={goBack}>
+      <Screen title="Write a Post">
         <EmptyState icon={Lock} title="Admins only" subtitle="This account can't write posts." />
       </Screen>
     )
@@ -95,7 +94,7 @@ export default function NewPostScreen() {
     ])
 
   return (
-    <Screen title="Write a Post" subtitle="Draft with AI or write your own" onBack={goBack}>
+    <Screen title="Write a Post" subtitle="Draft with AI or write your own">
       <Field label="Topic">
         <TextField value={topic} onChangeText={setTopic} placeholder="e.g. Best ELSS funds for tax saving" />
       </Field>

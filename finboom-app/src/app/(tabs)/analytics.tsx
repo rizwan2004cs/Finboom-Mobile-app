@@ -2,16 +2,14 @@
 // spending by category, and a 6-month income vs expense comparison. Mirrors the
 // web app's /dashboard/analytics page.
 
-import { goBack } from "@/lib/go-back"
 import { useMemo } from "react"
-import { View, StyleSheet, RefreshControl } from "react-native"
+import { StyleSheet, RefreshControl } from "react-native"
 import { Text } from "@/components/ui/text"
-import { useRouter } from "expo-router"
 import { TrendingUp } from "lucide-react-native"
 import { Screen } from "@/components/screen"
 import { GlassCard } from "@/components/ui/glass-card"
 import { EmptyState } from "@/components/ui/empty-state"
-import { DonutChart } from "@/components/charts/donut-chart"
+import { DonutLegend } from "@/components/charts/donut-chart"
 import { LineChart } from "@/components/charts/line-chart"
 import { BarChart, type BarDatum } from "@/components/charts/bar-chart"
 import { useTheme } from "@/theme"
@@ -34,7 +32,6 @@ const CATEGORY_LABEL = Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c.id, c
 export default function AnalyticsScreen() {
   const t = useTheme()
   const PALETTE = t.scheme === "dark" ? CHART_SERIES_DARK : CHART_SERIES
-  const router = useRouter()
   const { user } = useUser()
   const { activeProfile } = useProfile()
   const { formatCompact } = useCurrency()
@@ -56,7 +53,10 @@ export default function AnalyticsScreen() {
   })
 
   const classAlloc = useMemo(() => computeClassAllocation(assets as unknown as AssetLike[]), [assets])
-  const trend = snapshots.map((s) => Number(s.net_worth) || 0)
+  const trend = snapshots.map((s) => ({
+    value: Number(s.net_worth) || 0,
+    label: new Date(`${s.snapshot_date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
+  }))
 
   const spending = useMemo<BarDatum[]>(() => {
     const today = todayLocalISO()
@@ -88,7 +88,6 @@ export default function AnalyticsScreen() {
       loading={assetsPending || transactionsPending || snapshotsPending} skeleton="chart"
       title="Analytics"
       subtitle="Where your money goes"
-      onBack={goBack}
       refreshControl={
         <RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />
       }
@@ -100,8 +99,8 @@ export default function AnalyticsScreen() {
           {trend.length >= 2 && (
             <GlassCard padding={20}>
               <Text style={[styles.title, { color: t.ink }]}>Net Worth Trend</Text>
-              <Text style={[styles.subValue, { color: t.ink }]}>{formatCompact(trend[trend.length - 1])}</Text>
-              <LineChart data={trend} height={150} color={t.ink} />
+              <Text style={[styles.subValue, { color: t.ink }]}>{formatCompact(trend[trend.length - 1].value)}</Text>
+              <LineChart data={trend} format={formatCompact} height={150} color={t.ink} />
               <Text style={[styles.caption, { color: t.inkFaint }]}>{snapshots.length} snapshots</Text>
             </GlassCard>
           )}
@@ -109,22 +108,10 @@ export default function AnalyticsScreen() {
           {classAlloc.length > 0 && (
             <GlassCard padding={20}>
               <Text style={[styles.title, { color: t.ink }]}>Asset Allocation</Text>
-              <View style={styles.allocWrap}>
-                <DonutChart
-                  data={classAlloc.map((s, i) => ({ value: s.value, color: PALETTE[i % PALETTE.length] }))}
-                  size={124}
-                  strokeWidth={26}
-                />
-                <View style={styles.legend}>
-                  {classAlloc.slice(0, 8).map((slice, i) => (
-                    <View key={slice.id} style={styles.legendRow}>
-                      <View style={[styles.dot, { backgroundColor: PALETTE[i % PALETTE.length] }]} />
-                      <Text style={[styles.legendLabel, { color: t.ink }]} numberOfLines={1}>{slice.label}</Text>
-                      <Text style={[styles.legendPct, { color: t.inkMuted }]}>{slice.pct.toFixed(0)}%</Text>
-                    </View>
-                  ))}
-                </View>
-              </View>
+              <DonutLegend
+                rows={classAlloc.map((c, i) => ({ name: c.label, value: c.value, label: `${c.pct.toFixed(0)}%`, color: PALETTE[i % PALETTE.length] }))}
+                format={formatCompact}
+              />
             </GlassCard>
           )}
 
@@ -158,10 +145,4 @@ const styles = StyleSheet.create({
   title: { fontSize: 17, fontWeight: "600", letterSpacing: -0.2, marginBottom: 12 },
   subValue: { fontSize: 24, fontWeight: "800", letterSpacing: -0.6, marginBottom: 6 },
   caption: { fontSize: 12, marginTop: 10, fontWeight: "600" },
-  allocWrap: { flexDirection: "row", alignItems: "center", gap: 20, marginTop: 6 },
-  legend: { flex: 1, gap: 10 },
-  legendRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  dot: { width: 9, height: 9, borderRadius: 5 },
-  legendLabel: { fontSize: 12, flex: 1 },
-  legendPct: { fontSize: 12, fontWeight: "500" },
 })

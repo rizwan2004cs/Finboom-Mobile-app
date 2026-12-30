@@ -13,7 +13,7 @@ import { Screen } from "@/components/screen"
 import { GlassCard } from "@/components/ui/glass-card"
 import { Pressable } from "@/components/ui/pressable"
 import { Text } from "@/components/ui/text"
-import { DonutChart } from "@/components/charts/donut-chart"
+import { DonutLegend } from "@/components/charts/donut-chart"
 import { LineChart } from "@/components/charts/line-chart"
 import { AssetForm } from "@/components/forms/asset-form"
 import { TransactionForm } from "@/components/forms/transaction-form"
@@ -30,6 +30,8 @@ import { buildDashboard } from "@/lib/finance/dashboard"
 import type {
   Account, Asset, Goal, Liability, PartyTransaction, Sip, SipPayment, Snapshot, Transaction,
 } from "@/lib/types"
+
+const fullDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
 
 function CardHead({ title, Icon }: { title: string; Icon: LucideIcon }) {
   const t = useTheme()
@@ -61,27 +63,6 @@ function AccountLine({ Icon, name, value }: { Icon: LucideIcon; name: string; va
       <Icon size={14} color={t.inkFaint} strokeWidth={1.5} />
       <Text style={[styles.lineName, { color: t.inkFaint }]} numberOfLines={1}>{name}</Text>
       <Text style={[styles.lineValue, { color: t.ink }]}>{value}</Text>
-    </View>
-  )
-}
-
-/** A donut with its legend beside it, the way both dashboard charts are laid out. */
-function DonutLegend({ rows, more }: { rows: { name: string; value: number; label: string; color: string }[]; more?: number }) {
-  const t = useTheme()
-  const listed = more ? rows.slice(0, 3) : rows
-  return (
-    <View style={styles.donutRow}>
-      <DonutChart data={rows.map((r) => ({ value: r.value, color: r.color }))} size={124} strokeWidth={26} />
-      <View style={styles.legend}>
-        {listed.map((r) => (
-          <View key={r.name} style={styles.legendRow}>
-            <View style={[styles.dot, { backgroundColor: r.color }]} />
-            <Text style={[styles.lineName, { color: t.inkFaint }]} numberOfLines={1}>{r.name}</Text>
-            <Text style={[styles.lineValue, { color: t.ink }]}>{r.label}</Text>
-          </View>
-        ))}
-        {more ? <Text style={[styles.small, { color: t.inkFaint }]}>+{more} more categories</Text> : null}
-      </View>
     </View>
   )
 }
@@ -140,7 +121,7 @@ export default function DashboardScreen() {
   const d = buildDashboard({ assets, liabilities, accounts, transactions, snapshots, partyTransactions, goals, sips, sipPayments })
   const { wealth } = d
   const change = d.netWorthChangePct
-  const trend = snapshots.map((x) => Number(x.net_worth) || 0)
+  const trend = snapshots.map((x) => ({ value: Number(x.net_worth) || 0, label: fullDate(x.snapshot_date) }))
   const series = t.scheme === "dark" ? CHART_SERIES_DARK : CHART_SERIES
   const color = (i: number) => series[i % series.length]
 
@@ -159,7 +140,7 @@ export default function DashboardScreen() {
       <Screen
         loading={assetsPending || liabilitiesPending || accountsPending || transactionsPending} skeleton="home"
         title="Dashboard"
-        hideHeading
+        home
         refreshControl={<RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />}
       >
         <GlassCard padding={0}>
@@ -247,14 +228,14 @@ export default function DashboardScreen() {
         {trend.length >= 2 && (
           <GlassCard padding={20}>
             <ChartHead title="Net Worth Trend" link="View all" onPress={go("/snapshots")} />
-            <LineChart data={trend} height={150} color={t.ink} />
+            <LineChart data={trend} format={formatCompact} height={150} color={t.ink} />
           </GlassCard>
         )}
 
         {allocation.length > 0 && (
           <GlassCard padding={20}>
             <ChartHead title="Asset Allocation" link="Manage" onPress={go("/assets")} />
-            <DonutLegend rows={allocation} />
+            <DonutLegend rows={allocation} format={formatCompact} />
           </GlassCard>
         )}
 
@@ -273,7 +254,7 @@ export default function DashboardScreen() {
                   </View>
                 )}
               </View>
-              <DonutLegend rows={spendRows} more={Math.max(0, spendRows.length - 3)} />
+              <DonutLegend rows={spendRows} format={formatCompact} limit={3} />
             </>
           )}
         </GlassCard>
@@ -334,10 +315,6 @@ const styles = StyleSheet.create({
   lineName: { flex: 1, fontSize: 12 },
   lineValue: { fontSize: 12, fontWeight: "500" },
   receivable: { fontSize: 26, marginTop: 6, marginBottom: 2 },
-  donutRow: { flexDirection: "row", alignItems: "center", gap: 20, marginTop: 18 },
-  legend: { flex: 1, gap: 10 },
-  legendRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  dot: { width: 9, height: 9, borderRadius: 5 },
   spendRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 12 },
   spend: { fontSize: 24, fontWeight: "600", letterSpacing: -0.4 },
   goal: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14 },

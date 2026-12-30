@@ -1,7 +1,6 @@
 // Goals, laid out like the website: date and years left, funded progress, and what to save each month to
 // reach the inflation-adjusted target.
 
-import { goBack } from "@/lib/go-back"
 import { useState } from "react"
 import { Alert, RefreshControl, StyleSheet, View } from "react-native"
 import { useRouter } from "expo-router"
@@ -51,7 +50,6 @@ export default function GoalsScreen() {
         loading={goalsPending} skeleton="goals"
         title="Goals"
         subtitle="Track your financial goals"
-        onBack={goBack}
         right={<HeadingButton Icon={Plus} label="Add goal" primary onPress={() => setForm({ editing: null })} />}
         refreshControl={<RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />}
       >

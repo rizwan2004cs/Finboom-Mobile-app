@@ -1,7 +1,6 @@
 // Budget, laid out like the website: month stepper, spent-vs-planned summary, auto-suggest and copy last
 // month, then a card per category with the closest to its limit first.
 
-import { goBack } from "@/lib/go-back"
 import { useState } from "react"
 import { Alert, RefreshControl, StyleSheet, View } from "react-native"
 import { useRouter } from "expo-router"
@@ -89,7 +88,6 @@ export default function BudgetScreen() {
         loading={allPending || transactionsPending} skeleton="goals"
         title="Budget"
         subtitle="Plan your monthly spending"
-        onBack={goBack}
         right={<HeadingButton Icon={Plus} label="Add budget" primary onPress={() => setForm({ editing: null })} />}
         refreshControl={<RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />}
       >

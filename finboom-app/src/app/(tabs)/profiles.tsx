@@ -19,7 +19,6 @@ import { useOfflineQuery } from "@/hooks/use-offline-query"
 import { useProfile } from "@/hooks/use-profile"
 import { deleteProfileData } from "@/lib/finance/delete-profile"
 import { computeNetWorth } from "@/lib/finance/net-worth"
-import { goBack } from "@/lib/go-back"
 import { deleteRow, insertRow } from "@/lib/offline"
 import type { Account, Asset, Liability, Profile, Transaction } from "@/lib/types"
 
@@ -70,7 +69,6 @@ export default function ProfilesScreen() {
         loading={assetsPending || liabilitiesPending || accountsPending || transactionsPending} skeleton="list"
         title="Profiles"
         subtitle="Manage family & business profiles"
-        onBack={goBack}
         right={<HeadingButton Icon={Plus} label="New profile" primary onPress={() => setAdding(true)} />}
       >
         {profiles.length === 0 ? (

@@ -1,7 +1,6 @@
 // Net worth over time, like the website: a chart by period and by asset class, then each snapshot with its
 // change, totals and asset split. The camera button captures (or refreshes) today's.
 
-import { goBack } from "@/lib/go-back"
 import { useState } from "react"
 import { View, StyleSheet, RefreshControl, Alert } from "react-native"
 import { Text } from "@/components/ui/text"
@@ -138,7 +137,6 @@ export default function SnapshotsScreen() {
       <Screen
         loading={snapshotsPending} skeleton="chart"
         title="Snapshots"
-        onBack={goBack}
         subtitle="Your net worth over time"
         right={<HeadingButton Icon={Camera} label="Take snapshot" primary onPress={takeSnapshot} />}
         refreshControl={
@@ -158,7 +156,7 @@ export default function SnapshotsScreen() {
                 </View>
                 {points.length > 1 ? (
                   <>
-                    <LineChart data={points} color={t.ink} />
+                    <LineChart data={points.map((value, i) => ({ value, label: day(inRange[i].snapshot_date) }))} format={formatCompact} color={t.ink} />
                     <View style={styles.row}>
                       {[0, points.length - 1].map((i) => (
                         <View key={i} style={i ? styles.end : undefined}>

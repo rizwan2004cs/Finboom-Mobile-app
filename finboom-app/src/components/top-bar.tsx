@@ -1,8 +1,8 @@
-// The shared top bar: greeting, profile switcher, notifications, avatar (opens Settings). Deliberately
-// quieter than the website's: theme lives in Settings, and sync only appears while it has something to say
-// (syncing, offline, or failed). Pull down on any list to sync by hand.
+// The top bar. Home greets the person and carries the profile switcher, notifications and avatar (opens
+// Settings). Every other screen shows its own heading and actions there instead; going back is the phone's own Back.
+// Sync only appears while it has something to say (syncing, offline, or failed).
 
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { ActivityIndicator, Image, StyleSheet, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useRouter } from "expo-router"
@@ -15,9 +15,18 @@ import { useNotifications } from "@/providers/notifications-provider"
 import { NotificationsSheet } from "@/components/header/notifications-sheet"
 import { ProfileSheet } from "@/components/header/profile-sheet"
 import { Pressable } from "@/components/ui/pressable"
+import { Skeleton } from "@/components/ui/skeleton"
 import { Text } from "@/components/ui/text"
 
-export function TopBar() {
+export interface PageHeading {
+  title: string
+  subtitle?: string
+  /** Action buttons, in place of Home's bell and avatar. */
+  right?: ReactNode
+  loading?: boolean
+}
+
+export function TopBar({ page }: { page?: PageHeading }) {
   const t = useTheme()
   const insets = useSafeAreaInsets()
   const router = useRouter()
@@ -31,6 +40,14 @@ export function TopBar() {
   return (
     <View style={{ paddingTop: insets.top, backgroundColor: t.surface }}>
       <View style={[styles.row, { borderBottomColor: t.border }]}>
+        {page ? (
+          <View style={styles.left}>
+            <Text style={[styles.greeting, { color: t.ink }]} numberOfLines={1} accessibilityRole="header">{page.title}</Text>
+            {!page.subtitle ? null : page.loading
+              ? <View style={styles.subtitleSkeleton}><Skeleton w="55%" h={10} /></View>
+              : <Text style={[styles.profileText, { color: t.inkFaint }]} numberOfLines={1}>{page.subtitle}</Text>}
+          </View>
+        ) : (
         <View style={styles.left}>
           <Text style={[styles.greeting, { color: t.ink }]} numberOfLines={1}>Hi, {name}</Text>
           {activeProfile && (
@@ -46,6 +63,7 @@ export function TopBar() {
             </Pressable>
           )}
         </View>
+        )}
         {status === "syncing" ? (
           <View style={styles.icon}><ActivityIndicator size="small" color={t.inkFaint} /></View>
         ) : !online ? (
@@ -55,6 +73,8 @@ export function TopBar() {
             <RefreshCw size={19} color={t.negative} strokeWidth={1.7} />
           </Pressable>
         ) : null}
+        {page ? (page.right ? <View style={styles.actions}>{page.right}</View> : null) : (
+        <>
         <Pressable
           onPress={() => setSheet("notifications")}
           style={styles.icon}
@@ -74,6 +94,8 @@ export function TopBar() {
             ? <Image source={{ uri: user.imageUrl }} style={styles.avatarImg} />
             : <Text style={[styles.avatarText, { color: t.canvas }]}>{name.charAt(0).toUpperCase()}</Text>}
         </Pressable>
+        </>
+        )}
       </View>
       {sheet === "profile" && <ProfileSheet visible onClose={() => setSheet(null)} />}
       {sheet === "notifications" && <NotificationsSheet visible onClose={() => setSheet(null)} />}
@@ -82,9 +104,11 @@ export function TopBar() {
 }
 
 const styles = StyleSheet.create({
-  row: { height: 58, flexDirection: "row", alignItems: "center", paddingHorizontal: 16, gap: 4, borderBottomWidth: 1 },
+  row: { height: 66, flexDirection: "row", alignItems: "center", paddingHorizontal: 16, gap: 4, borderBottomWidth: 1 },
   left: { flex: 1, minWidth: 0 },
-  greeting: { fontSize: 17, fontWeight: "600", letterSpacing: -0.2 },
+  subtitleSkeleton: { marginTop: 5 },
+  actions: { flexDirection: "row", gap: 8 },
+  greeting: { fontSize: 22, lineHeight: 28, fontWeight: "700", letterSpacing: -0.4 },
   profile: { flexDirection: "row", alignItems: "center", gap: 3, alignSelf: "flex-start" },
   profileText: { fontSize: 12, flexShrink: 1 },
   icon: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },

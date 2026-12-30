@@ -12,6 +12,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler"
 import { SafeAreaProvider } from "react-native-safe-area-context"
 import { AppProviders } from "@/providers/app-providers"
 import { BrandLoader } from "@/components/brand-loader"
+import { HideSplash } from "@/components/hide-splash"
 import { PinLockGate } from "@/components/security/pin-lock-gate"
 import { useAuth } from "@/hooks/use-auth"
 import { useTheme } from "@/theme"
@@ -52,7 +53,7 @@ function RootNavigator() {
         <Stack.Screen name="login" />
         <Stack.Screen name="(tabs)" />
       </Stack>
-      {settling && <BrandLoader overlay />}
+      {settling ? <BrandLoader overlay /> : <HideSplash />}
     </PinLockGate>
   )
 }

@@ -1,7 +1,6 @@
 // Calculators index — lists every public tool from the registry. Tapping a tool
 // opens its detail/calculator screen. Mirrors the web /tools grid.
 
-import { goBack } from "@/lib/go-back"
 import { StyleSheet } from "react-native"
 import { Text } from "@/components/ui/text"
 import { Pressable } from "@/components/ui/pressable"
@@ -16,7 +15,7 @@ export default function ToolsScreen() {
   const router = useRouter()
 
   return (
-    <Screen title="Calculators" onBack={goBack}>
+    <Screen title="Calculators">
       {TOOLS.map((tool) => (
         <Pressable key={tool.slug} onPress={() => router.push(`/tools/${tool.slug}`)}>
           <GlassCard padding={16}>

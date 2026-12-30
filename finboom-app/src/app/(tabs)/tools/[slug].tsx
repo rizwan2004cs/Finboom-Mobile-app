@@ -1,7 +1,6 @@
 // Calculator detail. Renders the live interactive calculator (lib/finance/
 // calculators) plus the tool's intro + FAQs from the registry.
 
-import { goBack } from "@/lib/go-back"
 import { StyleSheet, View } from "react-native"
 import { Text } from "@/components/ui/text"
 import { useRouter, useLocalSearchParams } from "expo-router"
@@ -21,14 +20,14 @@ export default function ToolDetailScreen() {
 
   if (!tool) {
     return (
-      <Screen title="Calculator" onBack={goBack}>
+      <Screen title="Calculator">
         <EmptyState icon={Calculator} title="Not found" subtitle="This calculator doesn't exist." />
       </Screen>
     )
   }
 
   return (
-    <Screen title={tool.title} onBack={goBack}>
+    <Screen title={tool.title}>
       <CalculatorWidget slug={tool.slug} />
       <GlassCard>
         <Text style={[styles.intro, { color: t.ink }]}>{tool.intro}</Text>

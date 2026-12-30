@@ -18,7 +18,6 @@ import { Pressable } from "@/components/ui/pressable"
 import { Text } from "@/components/ui/text"
 import { useTheme } from "@/theme"
 import { useBlogAdmin } from "@/hooks/use-blog-admin"
-import { goBack } from "@/lib/go-back"
 
 interface Status {
   queueEnabled: boolean
@@ -54,7 +53,7 @@ export default function BlogAdminScreen() {
 
   if (!isAdmin) {
     return (
-      <Screen title="Manage Blog" onBack={goBack}>
+      <Screen title="Manage Blog">
         <EmptyState icon={Lock} title="Admins only" subtitle="This account can't manage the blog." />
       </Screen>
     )
@@ -105,7 +104,6 @@ export default function BlogAdminScreen() {
     <Screen
       title="Manage Blog"
       subtitle="Daily posts, topics and drafts"
-      onBack={goBack}
       right={<HeadingButton Icon={PenLine} label="Write a post" primary onPress={() => router.navigate("/blog-admin/new" as never)} />}
       refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={t.inkMuted} />}
     >

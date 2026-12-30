@@ -25,7 +25,6 @@ import { useOffline } from "@/providers/offline-provider"
 import { todayLocalISO } from "@/lib/accounts/account-actions"
 import { deletePartyEntries } from "@/lib/finance/delete-party"
 import { entryOutstanding, outstandingByEntry, overdueEntries, partyNetBalances, receivableDueInWindow } from "@/lib/finance/parties"
-import { goBack } from "@/lib/go-back"
 import type { Party, PartyTransaction } from "@/lib/types"
 
 type Status = "all" | "receivable" | "payable" | "settled"
@@ -84,7 +83,6 @@ export default function PartiesScreen() {
         loading={partiesPending || entriesPending} skeleton="stats"
         title="Parties"
         subtitle="Track money given & received"
-        onBack={goBack}
         right={
           <>
             <HeadingButton Icon={UserPlus} label="Add party" onPress={() => setAddParty(true)} />
