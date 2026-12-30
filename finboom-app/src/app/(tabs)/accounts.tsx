@@ -7,7 +7,7 @@ import { View, StyleSheet, RefreshControl, Alert } from "react-native"
 import { Text } from "@/components/ui/text"
 import { Pressable } from "@/components/ui/pressable"
 import { useQueryClient } from "@tanstack/react-query"
-import { ArrowLeftRight, Banknote, CreditCard, FileText, Landmark, Pencil, Plus, SlidersHorizontal, Star, Trash2, type LucideIcon } from "lucide-react-native"
+import { ArrowLeftRight, Banknote, CreditCard, FileText, Landmark, List, Pencil, Plus, SlidersHorizontal, Star, Trash2, type LucideIcon } from "lucide-react-native"
 import { HeadingButton, Screen } from "@/components/screen"
 import { ItemCard } from "@/components/ui/item-card"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -20,6 +20,8 @@ import { RADIUS, useTheme } from "@/theme"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { useOfflineQuery } from "@/hooks/use-offline-query"
+import { useAccounts } from "@/hooks/use-accounts"
+import { AccountLedger } from "@/components/account-ledger"
 import { useOffline } from "@/providers/offline-provider"
 import { useCurrency } from "@/hooks/use-currency"
 import { deleteRow, updateRow } from "@/lib/offline"
@@ -35,6 +37,7 @@ type Modal =
   | { kind: "edit"; account: Account }
   | { kind: "adjust"; account: Account }
   | { kind: "statement"; account: Account }
+  | { kind: "ledger"; account: Account }
   | { kind: "transfer"; fromId?: string; toId?: string; amountInr?: number }
 
 export default function AccountsScreen() {
@@ -47,7 +50,7 @@ export default function AccountsScreen() {
   const toast = useToast()
   const [actions, setActions] = useState<Account | null>(null)
   const [modal, setModal] = useState<Modal | null>(null)
-  const [primary, setPrimary] = useState<string | null>(null)
+  const [storedPrimary, setPrimary] = useState<string | null>(null)
   const profileId = activeProfile?.id
   useEffect(() => {
     if (profileId) getPrimaryAccount(profileId).then(setPrimary)
@@ -63,17 +66,15 @@ export default function AccountsScreen() {
   const filters = activeProfile
     ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }]
     : undefined
-  const { data: accounts = [], isPending: accountsPending } = useOfflineQuery<Account>("accounts", user?.id, {
-    filters,
-    enabled: !!activeProfile,
-    order: { column: "created_at", ascending: true },
-  })
+  const { accounts, isPending: accountsPending } = useAccounts()
   const { data: transactions = [], isPending: transactionsPending } = useOfflineQuery<Transaction>("transactions", user?.id, {
     filters,
     enabled: !!activeProfile,
   })
 
   const cashBank = cashAndBankAccounts(accounts)
+  // A saved default may be a deleted account or, from before, a card: neither counts.
+  const primary = cashBank.some((a) => a.id === storedPrimary) ? storedPrimary : null
   const cashBankTotal = cashBank.reduce((s, a) => s + accountBalance(a, transactions), 0)
   const { cards, totalOutstanding } = summarizeCards(accounts, transactions)
 
@@ -119,9 +120,10 @@ export default function AccountsScreen() {
       { label: "Edit", Icon: Pencil, onPress: () => open({ kind: "edit", account: a }) },
       { label: "Adjust balance", Icon: SlidersHorizontal, onPress: () => open({ kind: "adjust", account: a }) },
       card
-        ? { label: "Pay bill", Icon: CreditCard, onPress: () => open({ kind: "transfer", toId: a.id, amountInr: cardOutstanding(balance) }) }
+        ? { label: "Pay bill", Icon: CreditCard, onPress: () => open({ kind: "transfer", fromId: primary ?? undefined, toId: a.id, amountInr: cardOutstanding(balance) }) }
         : { label: "Transfer money", Icon: ArrowLeftRight, onPress: () => open({ kind: "transfer", fromId: a.id }) },
-      { label: primary === a.id ? "Remove as default" : "Set as default", Icon: Star, onPress: () => toggleDefault(a) },
+      ...(card ? [] : [{ label: primary === a.id ? "Remove as default" : "Set as default", Icon: Star, onPress: () => toggleDefault(a) }]),
+      { label: "View entries", Icon: List, onPress: () => open({ kind: "ledger", account: a }) },
       { label: "Download statement", Icon: FileText, onPress: () => open({ kind: "statement", account: a }) },
       { label: "Delete", Icon: Trash2, onPress: () => confirmDelete(a), danger: true },
     ]
@@ -173,7 +175,7 @@ export default function AccountsScreen() {
                         {card.dueDate ? `Bill due ${shortDate(card.dueDate)}${card.daysToDue === 0 ? " (today)" : ` (${card.daysToDue}d)`}` : "Outstanding"}
                       </Text>
                       <Pressable
-                        onPress={() => setModal({ kind: "transfer", toId: a.id, amountInr: card.outstanding })}
+                        onPress={() => setModal({ kind: "transfer", fromId: primary ?? undefined, toId: a.id, amountInr: card.outstanding })}
                         hitSlop={8}
                         style={[styles.pay, { backgroundColor: t.ink }]}
                         accessibilityRole="button"
@@ -210,6 +212,7 @@ export default function AccountsScreen() {
           onClose={() => setModal(null)}
         />
       )}
+      {modal?.kind === "ledger" && <AccountLedger account={modal.account} transactions={transactions} onClose={() => setModal(null)} />}
       {modal?.kind === "statement" && <StatementForm accounts={accounts} accountId={modal.account.id} onClose={() => setModal(null)} />}
       {modal?.kind === "transfer" && (
         <TransferForm

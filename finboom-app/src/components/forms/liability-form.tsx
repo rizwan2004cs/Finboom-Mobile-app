@@ -2,14 +2,13 @@
 
 import { useState } from "react"
 import { FormSheet } from "@/components/ui/form-sheet"
-import { Field, TextField, Dropdown } from "@/components/ui/field"
+import { DateInput, Field, TextField, Dropdown } from "@/components/ui/field"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { useInsertMutation, useUpdateMutation, useDeleteMutation } from "@/hooks/use-offline-mutation"
 import { LIABILITY_TYPES } from "@/lib/constants"
 import type { Liability } from "@/lib/types"
 
-const TYPE_OPTIONS = LIABILITY_TYPES.map((t) => ({ id: t.id, label: t.label }))
 
 export function LiabilityForm({
   visible,
@@ -34,6 +33,10 @@ export function LiabilityForm({
   const [emi, setEmi] = useState(editing?.emi_amount?.toString() ?? "")
   const [notes, setNotes] = useState(editing?.notes ?? "")
 
+  const [startDate, setStartDate] = useState(editing?.start_date ?? "")
+  const [endDate, setEndDate] = useState(editing?.end_date ?? "")
+  // "Credit Card Debt" is only for old rows: cards are tracked in Cash & Bank now.
+  const typeOptions = LIABILITY_TYPES.filter((x) => !("legacy" in x && x.legacy) || x.id === editing?.liability_type).map((x) => ({ id: x.id as string, label: x.label as string }))
   const submitting = insert.isPending || update.isPending
 
   const onSubmit = async () => {
@@ -47,13 +50,14 @@ export function LiabilityForm({
       original_amount: parseFloat(original) || 0,
       interest_rate: parseFloat(rate) || 0,
       emi_amount: emi ? parseFloat(emi) : null,
+      start_date: startDate || null,
+      end_date: endDate || null,
       currency: "INR",
       notes: notes || null,
       updated_at: new Date().toISOString(),
     }
-    if (editing) await update.mutateAsync({ id: editing.id, data })
-    else await insert.mutateAsync(data)
-    onClose()
+    const res = editing ? await update.mutateAsync({ id: editing.id, data }) : await insert.mutateAsync(data)
+    if (!res.error) onClose()
   }
 
   return (
@@ -65,25 +69,31 @@ export function LiabilityForm({
       submitting={submitting}
       submitDisabled={!name || !outstanding}
       onSubmit={onSubmit}
-      onDelete={editing ? async () => { await del.mutateAsync(editing.id); onClose() } : undefined}
+      onDelete={editing ? async () => { const res = await del.mutateAsync(editing.id); if (!res.error) onClose() } : undefined}
     >
       <Field label="Name">
         <TextField value={name} onChangeText={setName} placeholder="e.g. HDFC Home Loan" />
       </Field>
       <Field label="Type">
-        <Dropdown options={TYPE_OPTIONS} value={liabilityType} onChange={setLiabilityType} />
+        <Dropdown options={typeOptions} value={liabilityType} onChange={setLiabilityType} />
       </Field>
-      <Field label="Outstanding Amount">
+      <Field label="Outstanding Amount (₹)">
         <TextField value={outstanding} onChangeText={setOutstanding} placeholder="0" keyboardType="decimal-pad" />
       </Field>
-      <Field label="Original Amount">
+      <Field label="Original Amount (₹)">
         <TextField value={original} onChangeText={setOriginal} placeholder="0" keyboardType="decimal-pad" />
       </Field>
       <Field label="Interest Rate (% p.a.)">
         <TextField value={rate} onChangeText={setRate} placeholder="0" keyboardType="decimal-pad" />
       </Field>
-      <Field label="EMI (optional)">
+      <Field label="EMI (₹, optional)">
         <TextField value={emi} onChangeText={setEmi} placeholder="0" keyboardType="decimal-pad" />
+      </Field>
+      <Field label="Start Date (optional)">
+        <DateInput value={startDate} onChange={setStartDate} optional />
+      </Field>
+      <Field label="End Date (optional)">
+        <DateInput value={endDate} onChange={setEndDate} optional />
       </Field>
       <Field label="Notes (optional)">
         <TextField value={notes} onChangeText={setNotes} placeholder="Any additional details..." multiline />

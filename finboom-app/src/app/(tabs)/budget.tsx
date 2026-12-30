@@ -70,8 +70,9 @@ export default function BudgetScreen() {
     if (!missing.length) return toast.error(none)
     setBusy(true)
     try {
-      for (const r of missing) await insert.mutateAsync({ user_id: user.id, profile_id: activeProfile.id, month, category: r.category, amount: r.amount })
-      toast.success(`${missing.length} budget${missing.length === 1 ? "" : "s"} added`)
+      let added = 0
+      for (const r of missing) if (!(await insert.mutateAsync({ user_id: user.id, profile_id: activeProfile.id, month, category: r.category, amount: r.amount })).error) added++
+      if (added) toast.success(`${added} budget${added === 1 ? "" : "s"} added`)
     } finally {
       setBusy(false)
     }

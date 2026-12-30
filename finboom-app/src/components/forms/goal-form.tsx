@@ -10,10 +10,11 @@ import { useCurrency } from "@/hooks/use-currency"
 import { useOfflineQuery } from "@/hooks/use-offline-query"
 import { useInsertMutation, useUpdateMutation, useDeleteMutation } from "@/hooks/use-offline-mutation"
 import { useToast } from "@/components/toast"
+import { todayLocalISO } from "@/lib/accounts/account-actions"
 import type { Goal, Asset } from "@/lib/types"
 
 function defaultTargetDate() {
-  return new Date(Date.now() + 5 * 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+  return todayLocalISO(new Date(Date.now() + 5 * 365 * 24 * 60 * 60 * 1000))
 }
 
 export function GoalForm({
@@ -68,15 +69,14 @@ export function GoalForm({
       target_amount: targetAmount,
       current_amount: parseFloat(current) || 0,
       target_date: targetDate,
-      inflation_rate: parseFloat(inflation) || 6,
+      inflation_rate: Number.isFinite(parseFloat(inflation)) ? Math.max(0, parseFloat(inflation)) : 6,
       linked_assets: linked,
       notes: notes || null,
       currency: "INR",
       updated_at: new Date().toISOString(),
     }
-    if (editing) await update.mutateAsync({ id: editing.id, data })
-    else await insert.mutateAsync(data)
-    onClose()
+    const res = editing ? await update.mutateAsync({ id: editing.id, data }) : await insert.mutateAsync(data)
+    if (!res.error) onClose()
   }
 
   return (
@@ -88,15 +88,15 @@ export function GoalForm({
       submitting={submitting}
       submitDisabled={!name || !target}
       onSubmit={onSubmit}
-      onDelete={editing ? async () => { await del.mutateAsync(editing.id); onClose() } : undefined}
+      onDelete={editing ? async () => { const res = await del.mutateAsync(editing.id); if (!res.error) onClose() } : undefined}
     >
       <Field label="Goal Name">
         <TextField value={name} onChangeText={setName} placeholder="e.g. House Down Payment" />
       </Field>
-      <Field label="Target Amount">
+      <Field label="Target Amount (₹)">
         <TextField value={target} onChangeText={setTarget} placeholder="0" keyboardType="decimal-pad" />
       </Field>
-      <Field label="Current Amount">
+      <Field label="Current Amount (₹)">
         <TextField value={current} onChangeText={setCurrent} placeholder="0" keyboardType="decimal-pad" />
       </Field>
       <Field label="Target Date">

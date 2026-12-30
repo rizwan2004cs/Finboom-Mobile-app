@@ -30,8 +30,10 @@ import { todayLocalISO } from "@/lib/accounts/account-actions"
 import { ADJUSTMENT_CATEGORY, EXPENSE_CATEGORIES, INCOME_CATEGORIES, TRANSFER_CATEGORY } from "@/lib/constants"
 import { isAccountMovement } from "@/lib/finance/accounts"
 import { deleteTransactionWithLinks } from "@/lib/finance/delete-transaction"
-import { sumCashflow, transactionsInMonth } from "@/lib/finance/monthly-cashflow"
-import type { Account, Party, PartyTransaction, Transaction } from "@/lib/types"
+import { sipStatusForMonth, sumCashflow, transactionsInMonth } from "@/lib/finance/monthly-cashflow"
+import { SipChecklist } from "@/components/sip-checklist"
+import { useAccounts } from "@/hooks/use-accounts"
+import type { Party, Sip, SipPayment, PartyTransaction, Transaction } from "@/lib/types"
 
 type TypeFilter = "all" | "income" | "expense"
 
@@ -77,11 +79,9 @@ export default function TransactionsScreen() {
     enabled: !!activeProfile,
     order: { column: "date", ascending: false },
   })
-  const { data: accounts = [] } = useOfflineQuery<Account>("accounts", user?.id, {
-    filters,
-    enabled: !!activeProfile,
-    order: { column: "created_at", ascending: true },
-  })
+  const { accounts } = useAccounts()
+  const { data: sips = [] } = useOfflineQuery<Sip>("sips", user?.id, { filters, enabled: !!activeProfile })
+  const { data: sipPayments = [] } = useOfflineQuery<SipPayment>("sip_payments", user?.id, { enabled: !!activeProfile })
   const { data: parties = [] } = useOfflineQuery<Party>("parties", user?.id)
   const { data: partyTx = [] } = useOfflineQuery<PartyTransaction>("party_transactions", user?.id)
   const accountById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts])
@@ -99,6 +99,9 @@ export default function TransactionsScreen() {
   const summaryRows = inMonth.filter((x) => month !== monthKey(new Date()) || x.date <= today)
   const { income, expense } = sumCashflow(summaryRows)
   const saved = income - expense
+  // SIPs see the whole month: one paid from another account still counts as paid.
+  const { unpaidAmount: sipsLeft } = sipStatusForMonth(sips, sipPayments, month, transactionsInMonth(transactions, month))
+  const left = saved - sipsLeft
   const rate = income > 0 ? Math.round((saved / income) * 100) : null
 
   const visible = inMonth.filter((x) => type === "all" || x.type === type)
@@ -156,7 +159,7 @@ export default function TransactionsScreen() {
         <StatRow>
           <StatCard label="Income" Icon={CircleArrowUp} value={formatCompact(income)} sub={period} />
           <StatCard label="Expense" Icon={CircleArrowDown} value={formatCompact(expense)} sub={period} />
-          <StatCard label="Savings rate" value={rate === null ? "0%" : `${rate}%`} sub={`Left ${formatCompact(saved)}`} />
+          <StatCard label="Savings rate" value={rate === null ? "0%" : `${rate}%`} sub={sipsLeft > 0 ? `${left >= 0 ? "Left" : "Short"} ${formatCompact(Math.abs(left))} ${left >= 0 ? "after" : "for"} ${formatCompact(sipsLeft)} SIPs` : `Left ${formatCompact(saved)}`} />
         </StatRow>
 
         <View style={styles.filters}>
@@ -177,7 +180,9 @@ export default function TransactionsScreen() {
           />
         </View>
 
-        <CategoryInsights transactions={groups.flatMap(([, rows]) => rows)} period={period} />
+        <SipChecklist sips={sips} payments={sipPayments} transactions={transactions} month={month} />
+
+        <CategoryInsights transactions={summaryRows} period={period} />
 
         {groups.length === 0 ? (
           <EmptyState icon={Receipt} title="No transactions yet" subtitle="Nothing logged for these filters. Use + to add income or an expense." />

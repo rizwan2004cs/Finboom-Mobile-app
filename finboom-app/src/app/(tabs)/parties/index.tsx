@@ -52,6 +52,7 @@ export default function PartiesScreen() {
   const names = new Map(parties.map((p) => [p.id, p.name]))
   const net = partyNetBalances(entries)
   const balances = parties.map((p) => ({ party: p, balance: net.get(p.id) ?? 0, count: entries.filter((e) => e.party_id === p.id).length }))
+    .sort((a, b) => Math.abs(b.balance) - Math.abs(a.balance))
   const owed = balances.filter((b) => b.balance > 0)
   const owing = balances.filter((b) => b.balance < 0)
   const outstanding = outstandingByEntry(entries)
@@ -172,6 +173,9 @@ export default function PartiesScreen() {
                       </Text>
                       {balance !== 0 && <Text style={[styles.small, { color: t.inkFaint }]}>{balance > 0 ? "will receive" : "you owe"}</Text>}
                     </View>
+                    {balance !== 0 && (
+                      <GlassButton label="Settle" onPress={() => setEntryForm({ partyId: party.id, type: balance > 0 ? "received_back" : "paid_back", amount: Math.abs(balance) })} />
+                    )}
                     <ChevronRight size={16} color={t.inkFaint} />
                   </Pressable>
                 ))}

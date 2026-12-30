@@ -57,7 +57,7 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
       try {
         const parsed = JSON.parse(raw) as { rates: ExchangeRates; lastUpdated: string | null }
         if (parsed.rates) {
-          setRates(parsed.rates)
+          setRates({ ...FALLBACK_RATES, ...parsed.rates })
           setLastUpdated(parsed.lastUpdated ?? null)
         }
       } catch {
@@ -84,7 +84,8 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
           if (row.fetched_at > latest) latest = row.fetched_at
         }
         map["INR"] = 1
-        setRates(map)
+        // Merge over the fallback: a currency missing from the table would otherwise convert at 1:1.
+        setRates({ ...FALLBACK_RATES, ...map })
         setLastUpdated(latest)
         AsyncStorage.setItem(
           RATES_CACHE_KEY,

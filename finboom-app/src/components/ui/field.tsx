@@ -7,6 +7,7 @@ import { DateField } from "@/components/ui/date-field"
 import { Select } from "@/components/ui/select"
 import { Text } from "@/components/ui/text"
 import { Pressable } from "@/components/ui/pressable"
+import { cleanNumberText } from "@/lib/money-input"
 import { FONT, RADIUS, useTheme } from "@/theme"
 
 const FieldLabel = createContext("Choose")
@@ -49,7 +50,7 @@ export function TextField({
         big && styles.big,
       ]}
       value={value}
-      onChangeText={onChangeText}
+      onChangeText={keyboardType === "decimal-pad" ? (v) => onChangeText(cleanNumberText(v)) : onChangeText}
       placeholder={placeholder}
       placeholderTextColor={t.inkFaint}
       keyboardType={keyboardType}

@@ -8,8 +8,9 @@ import { DateField } from "@/components/ui/date-field"
 import { Text } from "@/components/ui/text"
 import { Pressable } from "@/components/ui/pressable"
 import { GlassCard } from "@/components/ui/glass-card"
-import { Field, TextField, Segmented } from "@/components/ui/field"
+import { Dropdown, Field, TextField, Segmented } from "@/components/ui/field"
 import { useTheme } from "@/theme"
+import { todayLocalISO } from "@/lib/accounts/account-actions"
 import { formatINR, formatPct } from "@/lib/finance/format"
 import {
   sipFutureValue,
@@ -55,7 +56,7 @@ function GrowthResultCard({ title, result }: { title: string; result: GrowthResu
 function SipCalc({ stepUp }: { stepUp?: boolean }) {
   const [monthly, setMonthly] = useState("10000")
   const [rate, setRate] = useState("12")
-  const [years, setYears] = useState("10")
+  const [years, setYears] = useState("15")
   const [step, setStep] = useState("10")
 
   const result = useMemo(
@@ -95,7 +96,7 @@ function SipCalc({ stepUp }: { stepUp?: boolean }) {
 }
 
 function LumpsumCalc() {
-  const [principal, setPrincipal] = useState("100000")
+  const [principal, setPrincipal] = useState("500000")
   const [rate, setRate] = useState("12")
   const [years, setYears] = useState("10")
   const result = useMemo(() => lumpsumFutureValue(num(principal), num(rate), num(years)), [principal, rate, years])
@@ -121,7 +122,7 @@ function LumpsumCalc() {
 
 function FdCalc() {
   const t = useTheme()
-  const [principal, setPrincipal] = useState("100000")
+  const [principal, setPrincipal] = useState("500000")
   const [rate, setRate] = useState("7")
   const [years, setYears] = useState("5")
   const [freq, setFreq] = useState<"1" | "2" | "4" | "12">("4")
@@ -145,11 +146,12 @@ function FdCalc() {
         </Field>
         <View style={styles.gap} />
         <Field label="Compounding">
-          <Segmented<"1" | "2" | "4" | "12">
+          <Dropdown<"1" | "2" | "4" | "12">
             options={[
-              { value: "12", label: "Monthly" },
-              { value: "4", label: "Quarterly" },
-              { value: "1", label: "Yearly" },
+              { id: "4", label: "Quarterly" },
+              { id: "12", label: "Monthly" },
+              { id: "2", label: "Half-yearly" },
+              { id: "1", label: "Yearly" },
             ]}
             value={freq}
             onChange={setFreq}
@@ -219,10 +221,12 @@ function HraCalc() {
 function IncomeTaxCalc() {
   const t = useTheme()
   const [gross, setGross] = useState("1500000")
-  const [deductions, setDeductions] = useState("150000")
+  const [cuts, setCuts] = useState({ c80: "150000", d80: "25000", nps: "50000", loan: "0", hra: "0", other: "0" })
+  // The law caps 80C, NPS and home loan interest.
+  const deductions = Math.min(num(cuts.c80), 150000) + num(cuts.d80) + Math.min(num(cuts.nps), 50000) + Math.min(num(cuts.loan), 200000) + num(cuts.hra) + num(cuts.other)
   const [salaried, setSalaried] = useState<"yes" | "no">("yes")
   const result = useMemo(
-    () => compareRegimes(num(gross), num(deductions), salaried === "yes"),
+    () => compareRegimes(num(gross), deductions, salaried === "yes"),
     [gross, deductions, salaried]
   )
   const cheaperLabel =
@@ -236,9 +240,14 @@ function IncomeTaxCalc() {
           <TextField value={gross} onChangeText={setGross} keyboardType="decimal-pad" />
         </Field>
         <View style={styles.gap} />
-        <Field label="Old-Regime Deductions (80C, 80D…) (₹)">
-          <TextField value={deductions} onChangeText={setDeductions} keyboardType="decimal-pad" />
-        </Field>
+        <Text style={[styles.hint, { color: t.inkMuted }]}>Old-regime deductions. The new regime ignores these.</Text>
+        {([["c80", "80C, up to ₹1,50,000"], ["d80", "80D (health)"], ["nps", "NPS 80CCD(1B), up to ₹50,000"], ["loan", "Home loan interest, up to ₹2,00,000"], ["hra", "HRA exemption"], ["other", "Other"]] as const).map(([key, label]) => (
+          <View key={key} style={styles.gapTop}>
+            <Field label={label}>
+              <TextField value={cuts[key]} onChangeText={(v) => setCuts((x) => ({ ...x, [key]: v }))} keyboardType="decimal-pad" />
+            </Field>
+          </View>
+        ))}
         <View style={styles.gap} />
         <Field label="Salaried (standard deduction)">
           <Segmented<"yes" | "no">
@@ -264,34 +273,41 @@ function IncomeTaxCalc() {
 
 function XirrCalc() {
   const t = useTheme()
-  const today = new Date().toISOString().slice(0, 10)
-  const [rows, setRows] = useState<{ amount: string; date: string }[]>([
-    { amount: "-100000", date: new Date(Date.now() - 365 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10) },
-    { amount: "120000", date: today },
+  const today = todayLocalISO()
+  const yearsAgo = (n: number) => todayLocalISO(new Date(new Date().setFullYear(new Date().getFullYear() - n)))
+  const [rows, setRows] = useState<{ amount: string; date: string; kind: "invest" | "redeem" }[]>(() => [
+    { amount: "100000", date: yearsAgo(3), kind: "invest" },
+    { amount: "100000", date: yearsAgo(2), kind: "invest" },
+    { amount: "100000", date: yearsAgo(1), kind: "invest" },
+    { amount: "380000", date: today, kind: "redeem" },
   ])
 
-  const rate = useMemo(() => {
+  const { rate, invested, redeemed } = useMemo(() => {
     const flows: CashFlow[] = rows
-      .map((r) => ({ amount: num(r.amount, NaN), date: new Date(r.date) }))
-      .filter((f) => Number.isFinite(f.amount) && !isNaN(f.date.getTime()))
-    return xirr(flows)
+      .filter((r) => num(r.amount) > 0)
+      .map((r) => ({ amount: r.kind === "invest" ? -num(r.amount) : num(r.amount), date: new Date(r.date) }))
+    const sum = (kind: string) => rows.filter((r) => r.kind === kind).reduce((x, r) => x + num(r.amount), 0)
+    return { rate: xirr(flows), invested: sum("invest"), redeemed: sum("redeem") }
   }, [rows])
 
-  const update = (i: number, key: "amount" | "date", value: string) =>
+  const update = (i: number, key: "amount" | "date" | "kind", value: string) =>
     setRows((prev) => prev.map((r, idx) => (idx === i ? { ...r, [key]: value } : r)))
-  const addRow = () => setRows((prev) => [...prev, { amount: "", date: today }])
+  const addRow = () => setRows((prev) => [...prev, { amount: "", date: today, kind: "invest" }])
   const removeRow = (i: number) => setRows((prev) => prev.filter((_, idx) => idx !== i))
 
   return (
     <>
       <GlassCard>
         <Text style={[styles.hint, { color: t.inkMuted }]}>
-          Investments negative, redemptions / current value positive.
+          Add each investment, and every withdrawal or the current value, with its date. Tap Invested to switch it to Received.
         </Text>
         {rows.map((r, i) => (
           <View key={i} style={styles.xirrRow}>
+            <Pressable onPress={() => update(i, "kind", r.kind === "invest" ? "redeem" : "invest")} style={[styles.kind, { borderColor: t.border }]} accessibilityRole="button" accessibilityLabel={`${r.kind === "invest" ? "Invested" : "Received"}. Tap to switch`}>
+              <Text style={[styles.hint, { color: r.kind === "invest" ? t.negative : t.positive }]}>{r.kind === "invest" ? "Invested" : "Received"}</Text>
+            </Pressable>
             <View style={styles.xirrAmount}>
-              <TextField value={r.amount} onChangeText={(v) => update(i, "amount", v)} placeholder="Amount" keyboardType="numbers-and-punctuation" />
+              <TextField value={r.amount} onChangeText={(v) => update(i, "amount", v)} placeholder="Amount" keyboardType="decimal-pad" />
             </View>
             <View style={styles.xirrDate}>
               <DateField value={r.date} onChange={(v) => update(i, "date", v)} title="Cash flow date" style={styles.dateField} />
@@ -314,9 +330,13 @@ function XirrCalc() {
         </Text>
         {rate === null && (
           <Text style={[styles.hint, { color: t.inkMuted }]}>
-            Need at least one negative and one positive cash flow.
+            Add at least one Invested and one Received amount.
           </Text>
         )}
+        <View style={styles.divider} />
+        <ResultRow label="Invested" value={formatINR(invested)} />
+        <ResultRow label="Received" value={formatINR(redeemed)} />
+        <ResultRow label="Gain" value={formatINR(redeemed - invested)} accent={redeemed >= invested ? "positive" : "negative"} />
       </GlassCard>
     </>
   )
@@ -344,6 +364,8 @@ export function CalculatorWidget({ slug }: { slug: string }) {
 }
 
 const styles = StyleSheet.create({
+  kind: { minHeight: 48, paddingHorizontal: 8, borderWidth: StyleSheet.hairlineWidth, borderRadius: 8, justifyContent: "center" },
+  gapTop: { marginTop: 12 },
   gap: { height: 14 },
   hero: { fontSize: 30, fontWeight: "800", letterSpacing: -0.8, marginTop: 2 },
   heroLabel: { fontSize: 13, fontWeight: "500" },

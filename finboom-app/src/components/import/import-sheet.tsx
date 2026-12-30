@@ -13,10 +13,11 @@ import * as FileSystem from "expo-file-system/legacy"
 import { X, Upload, CheckCircle, AlertTriangle, ChevronRight } from "lucide-react-native"
 import { useQueryClient } from "@tanstack/react-query"
 import { useTheme } from "@/theme"
-import { useUser } from "@/hooks/use-auth"
+import { useApiToken, useUser } from "@/hooks/use-auth"
+import { useOfflineQuery } from "@/hooks/use-offline-query"
 import { useProfile } from "@/hooks/use-profile"
 import { useCurrency } from "@/hooks/use-currency"
-import { insertRow } from "@/lib/offline"
+import { insertRow, updateRow } from "@/lib/offline"
 import { GlassButton } from "@/components/ui/glass-button"
 import { ASSET_CLASSES, type AssetClassId } from "@/lib/constants"
 import type { Asset } from "@/lib/types"
@@ -45,6 +46,8 @@ type PreviewRow = {
   invested_value: number
   currency: string
   skipReason?: string
+  existingId?: string
+  existingNotes?: string | null
 }
 
 const CURRENCIES = ["INR", "USD", "EUR", "GBP", "AED", "SGD"]
@@ -120,6 +123,7 @@ export function ImportSheet({ visible, onClose }: { visible: boolean; onClose: (
   const t = useTheme()
   const insets = useSafeAreaInsets()
   const { formatCompact, toINR } = useCurrency()
+  const { getToken } = useApiToken()
   const { user } = useUser()
   const { activeProfile } = useProfile()
   const queryClient = useQueryClient()
@@ -137,6 +141,7 @@ export function ImportSheet({ visible, onClose }: { visible: boolean; onClose: (
   const [excluded, setExcluded] = useState<Set<number>>(new Set())
   const [importing, setImporting] = useState(false)
   const [importedCount, setImportedCount] = useState(0)
+  const [updatedCount, setUpdatedCount] = useState(0)
 
   // Active picker: maps a header to a field, a row to an asset class, or currency.
   const [headerPicker, setHeaderPicker] = useState<string | null>(null)
@@ -169,7 +174,7 @@ export function ImportSheet({ visible, onClose }: { visible: boolean; onClose: (
     try {
       const res = await fetch(`${API_BASE}/api/import/parse`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${await getToken()}` },
         body: JSON.stringify({ headers: tbl.headers, sampleRows: tbl.rows.slice(0, 5) }),
       })
       const data = await res.json()
@@ -177,7 +182,7 @@ export function ImportSheet({ visible, onClose }: { visible: boolean; onClose: (
     } catch {
       // keep heuristic mapping
     }
-  }, [])
+  }, [getToken])
 
   const handlePick = useCallback(async () => {
     setError("")
@@ -246,16 +251,22 @@ export function ImportSheet({ visible, onClose }: { visible: boolean; onClose: (
     })
   }, [])
 
-  const existingNames = useMemo(() => {
-    const names = new Set<string>()
-    const cached = queryClient.getQueriesData({ queryKey: ["assets"] }) as Array<
-      [unknown, Asset[] | undefined]
-    >
-    for (const [, data] of cached) {
-      if (Array.isArray(data)) for (const a of data) if (a?.name) names.add(a.name.toLowerCase().trim())
+  // Assets already in THIS profile, by ISIN and by name. A matching row updates that asset, so importing
+  // a newer statement refreshes values instead of skipping them or adding duplicates.
+  const { data: owned = [], isFetched: ownedFetched } = useOfflineQuery<Asset>("assets", user?.id, {
+    filters: activeProfile ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }] : undefined,
+    enabled: visible && !!activeProfile,
+  })
+  const existingAssets = useMemo(() => {
+    const byKey = new Map<string, Asset>()
+    for (const a of owned) {
+      if (!a?.name) continue
+      byKey.set(`name:${a.name.toLowerCase().trim()}`, a)
+      const isin = a.notes?.match(/ISIN:\s*([A-Z0-9]+)/i)?.[1]
+      if (isin) byKey.set(`isin:${isin.toUpperCase()}`, a)
     }
-    return names
-  }, [queryClient])
+    return byKey
+  }, [owned])
 
   const previewRows = useMemo<PreviewRow[]>(() => {
     if (!table) return []
@@ -291,7 +302,10 @@ export function ImportSheet({ visible, onClose }: { visible: boolean; onClose: (
       if (!name) skipReason = "No name"
       else if (TOTAL_ROW_REGEX.test(lname)) skipReason = "Total row"
       else if (current <= 0 && invested <= 0 && units <= 0) skipReason = "No value"
-      else if (existingNames.has(lname)) skipReason = "Already in portfolio"
+
+      const match = skipReason
+        ? undefined
+        : (isin ? existingAssets.get(`isin:${isin.toUpperCase()}`) : undefined) ?? existingAssets.get(`name:${lname.trim()}`)
 
       return {
         index,
@@ -303,9 +317,11 @@ export function ImportSheet({ visible, onClose }: { visible: boolean; onClose: (
         invested_value: Math.max(0, invested),
         currency,
         skipReason,
+        existingId: match?.id,
+        existingNotes: match?.notes,
       }
     })
-  }, [table, mapping, rowClass, currency, existingNames])
+  }, [table, mapping, rowClass, currency, existingAssets])
 
   const importableRows = useMemo(
     () => previewRows.filter((r) => !r.skipReason && !excluded.has(r.index)),
@@ -324,9 +340,21 @@ export function ImportSheet({ visible, onClose }: { visible: boolean; onClose: (
   async function handleImport() {
     if (!user || !activeProfile) return
     setImporting(true)
-    let count = 0
+    let added = 0
+    let updated = 0
     for (const r of importableRows) {
-      await insertRow("assets", {
+      if (r.existingId) {
+        // Refresh the values only: the name, class and any notes the user wrote stay.
+        const { error } = await updateRow("assets", r.existingId, {
+          current_value: toINR(r.current_value, r.currency),
+          invested_value: toINR(r.invested_value, r.currency),
+          units: r.units ?? null,
+          ...(r.isin && !r.existingNotes ? { notes: `ISIN: ${r.isin}` } : {}),
+        })
+        if (!error) updated += 1
+        continue
+      }
+      const { error } = await insertRow("assets", {
         user_id: user.id,
         profile_id: activeProfile.id,
         name: r.name,
@@ -337,9 +365,10 @@ export function ImportSheet({ visible, onClose }: { visible: boolean; onClose: (
         currency: "INR",
         ...(r.isin ? { notes: `ISIN: ${r.isin}` } : {}),
       })
-      count += 1
+      if (!error) added += 1
     }
-    setImportedCount(count)
+    setImportedCount(added)
+    setUpdatedCount(updated)
     setImporting(false)
     queryClient.invalidateQueries({ queryKey: ["assets"] })
     setStep("done")
@@ -500,11 +529,12 @@ export function ImportSheet({ visible, onClose }: { visible: boolean; onClose: (
                         <Text style={[styles.classChipText, { color: t.inkMuted }]} numberOfLines={1}>
                           {ASSET_CLASSES.find((c) => c.id === row.asset_class)?.label ?? row.asset_class}
                           {row.units ? ` · ${row.units} u` : ""}
+                          {row.existingId ? " · update" : ""}
                         </Text>
                         <ChevronRight size={13} color={t.inkFaint} />
                       </Pressable>
                     </View>
-                    <Text style={[styles.previewValue, { color: t.ink }]}>{formatCompact(row.current_value)}</Text>
+                    <Text style={[styles.previewValue, { color: t.ink }]}>{formatCompact(toINR(row.current_value, row.currency))}</Text>
                     <Pressable onPress={() => toggleExcluded(row.index)} style={styles.excludeBtn} hitSlop={8}>
                       <X size={16} color={t.inkFaint} />
                     </Pressable>
@@ -546,7 +576,7 @@ export function ImportSheet({ visible, onClose }: { visible: boolean; onClose: (
             <View style={{ alignItems: "center", paddingVertical: 32, gap: 8 }}>
               <CheckCircle size={56} color="#10b981" />
               <Text style={[styles.title, { color: t.ink }]}>Import Complete!</Text>
-              <Text style={[styles.muted, { color: t.inkMuted }]}>{importedCount} assets added successfully</Text>
+              <Text style={[styles.muted, { color: t.inkMuted }]}>{[importedCount && `${importedCount} added`, updatedCount && `${updatedCount} updated`].filter(Boolean).join(", ") || "Nothing was imported"}</Text>
             </View>
           )}
         </ScrollView>

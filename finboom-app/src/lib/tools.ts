@@ -118,7 +118,7 @@ export const TOOLS: readonly ToolDef[] = [
     gradient: "from-rose-500/25 via-pink-400/10 to-transparent",
     icon: "Calculator",
     intro:
-      "XIRR is the annualised return when money goes in and out on different dates — the right metric for SIPs, lumpsums, and partial redemptions. Add each cash flow (investments negative, redemptions and current value positive) to compute it.",
+      "XIRR is the annualised return when money goes in and out on different dates — the right metric for SIPs, lumpsums, and partial redemptions. Add each cash flow (mark each one Invested or Received) to compute it.",
     faqs: [
       {
         q: "What's the difference between XIRR and absolute return?",
@@ -126,7 +126,7 @@ export const TOOLS: readonly ToolDef[] = [
       },
       {
         q: "How do I enter my cash flows?",
-        a: "Enter every investment as a negative amount on its date, and your current portfolio value (or redemptions) as a positive amount on today's date. You need at least one negative and one positive entry.",
+        a: "Add every investment as Invested on its date, and your current portfolio value (or any withdrawal) as Received. You need at least one of each.",
       },
     ],
   },

@@ -98,7 +98,11 @@ export default function SnapshotsScreen() {
         currency: "INR",
         snapshot_date: todayStr,
       }
-      const existingToday = snapshots.find((s) => s.snapshot_date === todayStr)
+      // Ask the server too: today's snapshot may have been taken on the website.
+      const today = await fetchTable<Snapshot>("snapshots", user.id, {
+        filters: [{ column: "profile_id", op: "eq", value: activeProfile.id }, { column: "snapshot_date", op: "eq", value: todayStr }],
+      })
+      const existingToday = today[0] ?? snapshots.find((s) => s.snapshot_date === todayStr)
       if (existingToday) {
         const { error } = await updateRow("snapshots", existingToday.id, payload)
         if (!error) toast.success("Today's snapshot updated")

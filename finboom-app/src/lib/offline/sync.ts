@@ -12,7 +12,8 @@ import NetInfo from "@react-native-community/netinfo"
 import { createClient } from "@/supabase/client"
 import { getQueue, dequeue, setRetries, type QueuedMutation } from "./queue"
 import { PREVIEW } from "@/dev/preview"
-import { putAll, bulkPut, clearAllStores, setMeta, getMeta, DATA_STORES, type DataStore } from "./db"
+import { emitWriteError } from "./events"
+import { putAll, bulkPut, clearAllStores, setMeta, getMeta, getById, put, DATA_STORES, type DataStore } from "./db"
 import { isOnline } from "./net"
 
 type SyncListener = (status: "syncing" | "synced" | "error" | "offline" | "online") => void
@@ -37,8 +38,15 @@ function notify(status: "syncing" | "synced" | "error" | "offline" | "online") {
   listeners.forEach(fn => fn(status))
 }
 
-/** Replay a single queued mutation against Supabase */
-async function replayMutation(m: QueuedMutation): Promise<boolean> {
+/** Replay a single queued mutation against Supabase.
+ *  "rejected" = the server actively refused it (PostgREST error with a code);
+ *  "network" = the request never got a real answer (offline, captive portal).
+ *  The distinction matters: only rejections may count toward dropping the
+ *  mutation as poison — a flaky network must never destroy queued writes.
+ */
+async function replayMutation(
+  m: QueuedMutation,
+): Promise<{ status: "ok" | "rejected" | "network"; code?: string }> {
   const supabase = createClient()
   try {
     let query
@@ -61,16 +69,29 @@ async function replayMutation(m: QueuedMutation): Promise<boolean> {
       const { error } = await query
       if (error) {
         console.error(`[sync] Failed to replay ${m.operation} on ${m.table}:`, error)
-        return false
+        // PostgREST rejections carry a non-empty string code; fetch failures
+        // surfaced as error objects don't (mirrors isPermanentError in data.ts).
+        const code = (error as { code?: unknown }).code
+        // The row is already there: an earlier attempt reached the server but its reply was lost.
+        if (m.operation === "insert" && code === "23505" && /_pkey/.test(error.message)) return { status: "ok" }
+        return typeof code === "string" && code.length > 0
+          ? { status: "rejected", code }
+          : { status: "network" }
       }
     }
-    return true
+    return { status: "ok" }
   } catch {
-    return false
+    return { status: "network" }
   }
 }
 
-/** Replay all queued mutations in order. */
+/** Replay all queued mutations in order.
+ *  - On success: dequeue.
+ *  - On failure: bump the retry counter. If it has now failed too many times it's
+ *    treated as a "poison" mutation and dropped so it can't block the queue (and
+ *    the sync badge) forever; otherwise we stop to preserve ordering and retry it
+ *    on the next sync.
+ */
 export async function replayQueue(): Promise<{ success: number; failed: number; dropped: number }> {
   if (PREVIEW) return { success: 0, failed: 0, dropped: 0 }
   const queue = await getQueue()
@@ -79,18 +100,54 @@ export async function replayQueue(): Promise<{ success: number; failed: number; 
   let dropped = 0
 
   for (const mutation of queue) {
-    const ok = await replayMutation(mutation)
-    if (ok) {
+    let result = await replayMutation(mutation)
+
+    // A queued transaction pointing at an account that was deleted elsewhere
+    // fails the FK (23503). Dropping it as poison would destroy a real money
+    // record — instead retry with the tag nulled, matching the FK's own
+    // on-delete-set-null semantics (the row survives, merely unlinked).
+    if (
+      result.status === "rejected" &&
+      result.code === "23503" &&
+      mutation.table === "transactions" &&
+      mutation.operation !== "delete" &&
+      (mutation.data as { account_id?: unknown })?.account_id != null
+    ) {
+      const healed = { ...mutation, data: { ...mutation.data, account_id: null } }
+      result = await replayMutation(healed)
+      if (result.status === "ok") {
+        // Mirror the unlink into the cache so the local row matches the server.
+        const id =
+          ((mutation.data as { id?: string }).id) ||
+          ((mutation.match as { id?: string })?.id)
+        if (id) {
+          const cached = await getById<Record<string, unknown>>("transactions", id)
+          if (cached) await put("transactions", { ...cached, account_id: null })
+        }
+      }
+    }
+
+    if (result.status === "ok") {
       await dequeue(mutation.queue_id)
       success++
       continue
     }
 
+    if (result.status === "network") {
+      // Connectivity problem, not a rejection — never counts toward poison.
+      // Stop (preserving order) and let the next sync retry the whole queue.
+      failed++
+      break
+    }
+
     const attempts = (mutation.retries ?? 0) + 1
     if (attempts >= MAX_REPLAY_ATTEMPTS) {
-      // Poison mutation: drop it so the rest of the queue can sync.
-      console.warn(`[sync] Dropping mutation after ${attempts} failed attempts:`, mutation)
+      // Poison mutation: the server keeps rejecting it. Drop it and move on so
+      // the rest of the queue can sync instead of being blocked indefinitely —
+      // but tell the user their change was discarded instead of doing it silently.
+      console.warn(`[sync] Dropping mutation after ${attempts} rejected attempts:`, mutation)
       await dequeue(mutation.queue_id)
+      emitWriteError(`An offline change to ${mutation.table.replace(/_/g, " ")} kept being rejected and was discarded`)
       dropped++
       continue
     }
@@ -135,23 +192,29 @@ export async function pullAllData(userId: string): Promise<void> {
       batch.map(async ({ table, store, order, limit }) => {
         const lastTableSync = await getMeta(`lastSync_${table}`)
         const isFullPull = forceFull || !lastTableSync
-        let query = supabase.from(table).select("*").eq("user_id", userId)
-
-        if (!isFullPull && lastTableSync) {
-          query = query.gte("updated_at", lastTableSync)
+        const build = () => {
+          let query = supabase.from(table).select("*").eq("user_id", userId)
+          if (!isFullPull && lastTableSync) query = query.gte("updated_at", lastTableSync)
+          return order ? query.order(order.column, { ascending: order.ascending }) : query
         }
-
-        if (order) query = query.order(order.column, { ascending: order.ascending })
-        if (isFullPull && limit) query = query.limit(limit)
-        const { data, error } = await query
-        if (error) throw error
+        // The server caps rows per request, so read page by page unless a limit applies.
+        const size = isFullPull && limit ? limit : 1000
+        const data: Record<string, unknown>[] = []
+        for (let from = 0; ; from += size) {
+          const page = await build().order("id").range(from, from + size - 1)
+          if (page.error) throw page.error
+          data.push(...(page.data ?? []))
+          if ((isFullPull && limit) || (page.data ?? []).length < size) break
+        }
 
         if (isFullPull) {
-          await putAll(store, data || [])
-        } else if (data && data.length > 0) {
+          await putAll(store, data)
+        } else if (data.length > 0) {
           await bulkPut(store, data)
         }
-        await setMeta(`lastSync_${table}`, syncStart)
+        // Move the marker by SERVER time: a fast phone clock would skip other devices' changes.
+        const newest = data.reduce<string>((m, r) => (typeof r.updated_at === "string" && r.updated_at > m ? r.updated_at : m), lastTableSync ?? "")
+        await setMeta(`lastSync_${table}`, newest || syncStart)
       })
     )
 
@@ -170,6 +233,7 @@ export async function fullSync(userId: string): Promise<void> {
   // Dev preview uses made-up local data and must never touch (or clear) anything, so it never syncs.
   if (PREVIEW) return
   if (syncing) return
+  if (!isOnline()) return notify("offline")
   const now = Date.now()
   if (now - lastSyncAttempt < SYNC_COOLDOWN) return
   lastSyncAttempt = now

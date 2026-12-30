@@ -241,7 +241,7 @@ export async function executeAssistantAction(
     const targets = [{ table: "transactions", id: current.id, prev }]
     // Keep the party ledger in step when the amount or date changes.
     if (party && (action.amount !== undefined || action.date !== undefined)) {
-      const partyPatch = { amount: Number(next.amount), date: next.date }
+      const partyPatch = { ...(action.amount !== undefined ? { amount: Number(next.amount) } : {}), ...(action.date !== undefined ? { date: next.date } : {}) }
       const res = await updateRow("party_transactions", party.id, partyPatch)
       if (!res.error) targets.push({ table: "party_transactions", id: party.id, prev: { amount: Number(party.amount), date: party.date } })
     }
@@ -251,7 +251,7 @@ export async function executeAssistantAction(
   if (action.kind === "mark_sip_paid") {
     const sip = (await fetchTable<Sip>("sips", uid)).find((s) => s.id === action.sip_id && s.profile_id === pid)
     if (!sip) throw new Error("That SIP no longer exists.")
-    const problem = await markSipPaid(who.getToken, sip, action.month, todayLocalISO())
+    const problem = await markSipPaid(who.getToken, sip, action.month, todayLocalISO(), true) // strict: undoing an earlier payment would delete it
     if (problem) throw new Error(problem)
     const payment = (await getAll<SipPayment>("sip_payments")).find((p) => p.sip_id === sip.id && p.month === action.month)
     if (!payment) throw new Error("The SIP was marked paid, but the app couldn't read it back. Pull down to refresh.")

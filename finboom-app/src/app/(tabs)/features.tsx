@@ -92,9 +92,8 @@ function IdeaForm({ editing, onClose }: { editing: FeatureIdea | null; onClose: 
   const onSubmit = async () => {
     if (!user || !title.trim()) return
     const data = { title: title.trim(), description: description.trim() || null, status, updated_at: new Date().toISOString() }
-    if (editing) await update.mutateAsync({ id: editing.id, data })
-    else await insert.mutateAsync({ user_id: user.id, ...data })
-    onClose()
+    const res = editing ? await update.mutateAsync({ id: editing.id, data }) : await insert.mutateAsync({ user_id: user.id, ...data })
+    if (!res.error) onClose()
   }
   return (
     <FormSheet visible onClose={onClose} title={editing ? "Edit Idea" : "Add Idea"} submitting={insert.isPending || update.isPending} submitDisabled={!title.trim()} onSubmit={onSubmit}>

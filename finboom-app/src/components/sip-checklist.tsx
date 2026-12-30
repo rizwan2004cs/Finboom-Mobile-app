@@ -17,7 +17,7 @@ import { markSipPaid, skipSip, undoSkip } from "@/lib/finance/sip-payments"
 import { ordinal } from "@/lib/finance/format"
 import type { Sip, SipPayment, Transaction } from "@/lib/types"
 
-export function SipChecklist({ sips, payments, transactions }: { sips: Sip[]; payments: SipPayment[]; transactions: Transaction[] }) {
+export function SipChecklist({ sips, payments, transactions, month: shownMonth }: { sips: Sip[]; payments: SipPayment[]; transactions: Transaction[]; month?: string }) {
   const t = useTheme()
   const toast = useToast()
   const qc = useQueryClient()
@@ -26,7 +26,7 @@ export function SipChecklist({ sips, payments, transactions }: { sips: Sip[]; pa
   const [busy, setBusy] = useState(false)
 
   const today = todayLocalISO()
-  const month = today.slice(0, 7)
+  const month = shownMonth ?? today.slice(0, 7)
   const active = sips.filter((s) => s.active && sipAppliesToMonth(s, month))
   const { unpaid, paid, skipped } = sipStatusForMonth(active, payments, month, transactions)
   if (active.length === 0 || (unpaid.length === 0 && skipped.length === 0)) return null

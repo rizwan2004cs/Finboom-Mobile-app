@@ -10,6 +10,7 @@ import { LoanInsights } from "@/components/loan-insights"
 import { LiabilityForm } from "@/components/forms/liability-form"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ItemCard, StatCard, StatRow } from "@/components/ui/item-card"
+import { Text } from "@/components/ui/text"
 import { useTheme } from "@/theme"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
@@ -45,7 +46,10 @@ export default function LiabilitiesScreen() {
   const { data: transactions = [], isPending: transactionsPending } = useOfflineQuery<Transaction>("transactions", user?.id, { filters, enabled: !!activeProfile })
   const del = useDeleteMutation("liabilities", { successMessage: "Liability deleted" })
 
-  const total = liabilities.reduce((sum, l) => sum + (Number(l.outstanding_amount) || 0), 0)
+  // Old "Credit Card Debt" rows are card dues, not loans.
+  const loans = liabilities.filter((l) => l.liability_type !== "credit_card")
+  const oldCardDues = liabilities.filter((l) => l.liability_type === "credit_card").reduce((x, l) => x + (Number(l.outstanding_amount) || 0), 0)
+  const total = loans.reduce((sum, l) => sum + (Number(l.outstanding_amount) || 0), 0)
 
   const openAdd = () => {
     setEditing(null)
@@ -57,7 +61,7 @@ export default function LiabilitiesScreen() {
   }
 
   const emi = liabilities.reduce((x, l) => x + (Number(l.emi_amount) || 0), 0)
-  const original = liabilities.reduce((x, l) => x + (Number(l.original_amount) || 0), 0)
+  const original = loans.reduce((x, l) => x + (Number(l.original_amount) || 0), 0)
   const { cards, totalOutstanding: cardDues } = summarizeCards(accounts, transactions)
   const confirmDelete = (l: Liability) =>
     Alert.alert("Delete this liability?", l.name, [
@@ -70,13 +74,13 @@ export default function LiabilitiesScreen() {
       <Screen
         loading={liabilitiesPending || accountsPending || transactionsPending} skeleton="stats"
         title="Liabilities"
-        subtitle={`${liabilities.length} active loan${liabilities.length === 1 ? "" : "s"}${cards.length ? ` · ${cards.length} card${cards.length === 1 ? "" : "s"}` : ""}`}
+        subtitle={`${loans.length} active loan${loans.length === 1 ? "" : "s"}${cards.length ? ` · ${cards.length} card${cards.length === 1 ? "" : "s"}` : ""}`}
         right={<HeadingButton Icon={Plus} label="Add loan" primary onPress={openAdd} />}
         refreshControl={<RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />}
       >
         <StatRow>
           <StatCard label="Loans outstanding" value={formatCompact(total)} />
-          <StatCard label="Card dues" value={formatCompact(cardDues)} />
+          <StatCard label="Card dues" value={formatCompact(cardDues + oldCardDues)} />
         </StatRow>
         <StatRow>
           <StatCard label="Monthly EMI" value={formatCompact(emi)} />
@@ -105,6 +109,10 @@ export default function LiabilitiesScreen() {
                   <View style={[styles.track, { backgroundColor: t.sunken }]}>
                     <View style={[styles.fill, { width: `${Math.max(0, Math.min(100, paid))}%`, backgroundColor: t.ink }]} />
                   </View>
+                  <View style={styles.foot}>
+                    <Text style={[styles.small, { color: t.inkFaint }]}>{Math.max(0, paid).toFixed(0)}% paid</Text>
+                    {l.end_date ? <Text style={[styles.small, { color: t.inkFaint }]}>Due {new Date(`${l.end_date}T00:00:00`).toLocaleDateString("en-IN", { month: "short", year: "numeric" })}</Text> : null}
+                  </View>
                 </ItemCard>
               )
             })}
@@ -126,5 +134,7 @@ export default function LiabilitiesScreen() {
 const styles = StyleSheet.create({
   list: { gap: 8 },
   track: { height: 6, borderRadius: 3, overflow: "hidden", marginTop: 12 },
+  foot: { flexDirection: "row", justifyContent: "space-between", marginTop: 6 },
+  small: { fontSize: 11 },
   fill: { height: 6, borderRadius: 3 },
 })

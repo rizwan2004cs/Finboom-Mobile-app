@@ -17,7 +17,7 @@ const ROUTES: Record<string, string | null> = {
   "/dashboard/settings": "/settings",
   "/dashboard/calculators": "/tools",
   "/dashboard/blog": "/blog",
-  "/dashboard/features": null,
+  "/dashboard/features": "/features",
 }
 
 /** The app route for a website page path, or null when the app has no such screen. */

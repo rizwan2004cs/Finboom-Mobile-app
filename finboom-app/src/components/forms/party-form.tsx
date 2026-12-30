@@ -21,9 +21,8 @@ export function PartyForm({ onClose, editing }: { onClose: () => void; editing?:
     const digits = phone.replace(/\D+/g, "")
     if (phone.trim() && (digits.length < 6 || digits.length > 15)) return setError("Enter a phone number with 6 to 15 digits.")
     const data = { name: name.trim(), phone: digits || null, notes: notes.trim() || null }
-    if (editing) await update.mutateAsync({ id: editing.id, data })
-    else await insert.mutateAsync({ user_id: user.id, ...data })
-    onClose()
+    const res = editing ? await update.mutateAsync({ id: editing.id, data }) : await insert.mutateAsync({ user_id: user.id, ...data })
+    if (!res.error) onClose()
   }
 
   return (
