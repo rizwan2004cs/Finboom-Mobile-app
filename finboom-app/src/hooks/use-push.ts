@@ -12,13 +12,32 @@ import { registerForPushToken } from "@/lib/push/register"
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? ""
 const STORAGE_KEY = "finboom-push-token"
 
+/** Stop sending this account's reminders to this phone. Call before signing out, while the session still works. */
+export async function unregisterPush(getToken: () => Promise<string | null>) {
+  try {
+    const token = await AsyncStorage.getItem(STORAGE_KEY)
+    if (!token || !API_BASE) return
+    const stop = new AbortController()
+    const timer = setTimeout(() => stop.abort(), 4000)
+    await fetch(`${API_BASE}/api/push/device`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${await getToken()}` },
+      body: JSON.stringify({ token }),
+      signal: stop.signal,
+    }).finally(() => clearTimeout(timer))
+    await AsyncStorage.removeItem(STORAGE_KEY)
+  } catch {
+    // Offline: signing out must still work.
+  }
+}
+
 export function usePushRegistration() {
-  const { isSignedIn, getToken } = useClerkAuth()
-  const ran = useRef(false)
+  const { isSignedIn, userId, getToken } = useClerkAuth()
+  const ran = useRef<string | null>(null)
 
   useEffect(() => {
-    if (!isSignedIn || ran.current) return
-    ran.current = true
+    if (!isSignedIn || !userId || ran.current === userId) return
+    ran.current = userId
 
     void (async () => {
       const token = await registerForPushToken()
@@ -40,5 +59,5 @@ export function usePushRegistration() {
         // Backend route may not exist yet; token is cached for a later retry.
       }
     })()
-  }, [isSignedIn, getToken])
+  }, [isSignedIn, userId, getToken])
 }

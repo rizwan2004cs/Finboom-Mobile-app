@@ -2,7 +2,7 @@
 // submit (and optional delete) button that stays above the keyboard.
 
 import type { ReactNode } from "react"
-import { ScrollView, StyleSheet, View } from "react-native"
+import { Alert, ScrollView, StyleSheet, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useKeyboardOpen } from "@/hooks/use-keyboard-open"
 import { useTheme } from "@/theme"
@@ -10,7 +10,7 @@ import { BottomSheet } from "@/components/ui/bottom-sheet"
 import { GlassButton } from "@/components/ui/glass-button"
 import { Text } from "@/components/ui/text"
 
-export function FormSheet({ visible, onClose, title, children, onSubmit, submitLabel = "Save", submitting, submitDisabled, onDelete, error }: {
+export function FormSheet({ visible, onClose, title, children, onSubmit, submitLabel = "Save", submitting, submitDisabled, onDelete, confirmDelete = "Delete this?", error }: {
   visible: boolean
   onClose: () => void
   title: string
@@ -19,7 +19,9 @@ export function FormSheet({ visible, onClose, title, children, onSubmit, submitL
   submitLabel?: string
   submitting?: boolean
   submitDisabled?: boolean
+  /** Runs after the user confirms. */
   onDelete?: () => void
+  confirmDelete?: string
   /** A validation message shown above the submit button. */
   error?: string | null
 }) {
@@ -33,7 +35,7 @@ export function FormSheet({ visible, onClose, title, children, onSubmit, submitL
       </ScrollView>
       {error ? <Text style={[styles.error, { color: t.negative }]} accessibilityRole="alert">{error}</Text> : null}
       <View style={[styles.footer, { paddingBottom: (typing ? 0 : insets.bottom) + 12, borderTopColor: t.border }]}>
-        {onDelete && <GlassButton label="Delete" variant="destructive" onPress={onDelete} />}
+        {onDelete && <GlassButton label="Delete" variant="destructive" onPress={() => Alert.alert(confirmDelete, "This can't be undone.", [{ text: "Cancel", style: "cancel" }, { text: "Delete", style: "destructive", onPress: onDelete }])} />}
         <GlassButton label={submitLabel} variant="primary" loading={submitting} disabled={submitDisabled} onPress={onSubmit} style={styles.submit} />
       </View>
     </BottomSheet>

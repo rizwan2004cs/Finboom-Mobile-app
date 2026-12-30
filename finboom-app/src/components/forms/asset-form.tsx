@@ -55,9 +55,8 @@ export function AssetForm({
       notes: notes || null,
       updated_at: new Date().toISOString(),
     }
-    if (editing) await update.mutateAsync({ id: editing.id, data })
-    else await insert.mutateAsync(data)
-    onClose()
+    const res = editing ? await update.mutateAsync({ id: editing.id, data }) : await insert.mutateAsync(data)
+    if (!res.error) onClose()
   }
 
   return (
@@ -69,7 +68,7 @@ export function AssetForm({
       submitting={submitting}
       submitDisabled={!name || !currentValue}
       onSubmit={onSubmit}
-      onDelete={editing ? async () => { await del.mutateAsync(editing.id); onClose() } : undefined}
+      onDelete={editing ? async () => { const res = await del.mutateAsync(editing.id); if (!res.error) onClose() } : undefined}
     >
       <Field label="Name">
         <TextField value={name} onChangeText={setName} placeholder="e.g. Reliance Industries" />

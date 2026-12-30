@@ -31,7 +31,8 @@ export const LIABILITY_TYPES = [
   { id: 'car_loan', label: 'Car Loan', icon: 'Car' },
   { id: 'personal_loan', label: 'Personal Loan', icon: 'User' },
   { id: 'education_loan', label: 'Education Loan', icon: 'GraduationCap' },
-  { id: 'credit_card', label: 'Credit Card Debt', icon: 'CreditCard' },
+  // Card dues come from credit_card accounts; kept so old rows keep their label, hidden from the picker.
+  { id: 'credit_card', label: 'Credit Card Debt', icon: 'CreditCard', legacy: true },
   { id: 'gold_loan', label: 'Gold Loan', icon: 'Gem' },
   { id: 'other', label: 'Other', icon: 'MoreHorizontal' },
 ] as const

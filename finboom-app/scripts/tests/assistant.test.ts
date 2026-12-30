@@ -57,7 +57,7 @@ ok("navigate only to catalogued pages", validateAction({ kind: "navigate", path:
 ok("set_budget needs an expense category and a month", validateAction({ kind: "set_budget", category: "food", amount: 3000, month: "2026-12", summary: "x" }) !== null && validateAction({ kind: "set_budget", category: "salary", amount: 3000, month: "2026-12", summary: "x" }) === null)
 
 ok("web pages map to app screens", appRouteFor("/dashboard/accounts") === "/accounts" && appRouteFor("/dashboard") === "/" && appRouteFor("/dashboard/calculators") === "/tools" && appRouteFor("/dashboard/blog") === "/blog")
-ok("pages the app lacks map to null", appRouteFor("/dashboard/features") === null && appRouteFor("/nope") === null)
+ok("Feature Board opens, unknown pages map to null", appRouteFor("/dashboard/features") === "/features" && appRouteFor("/nope") === null)
 
 const br = createFailureBreaker({ maxFailures: 3, windowMs: 1000 })
 ok("breaker trips on the third failure", !br.recordFailure("a", 0) && !br.recordFailure("a", 10) && br.recordFailure("a", 20))

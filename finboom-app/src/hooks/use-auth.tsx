@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { unregisterPush } from "@/hooks/use-push"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import NetInfo from "@react-native-community/netinfo"
 import { useUser as useClerkUser, useAuth as useClerkAuth } from "@clerk/clerk-expo"
@@ -108,7 +109,7 @@ export function useUser() {
 export function useAuth() {
   if (PREVIEW) return { isSignedIn: true, isLoaded: true, signOut: async () => {} } // dev preview only
   // eslint-disable-next-line react-hooks/rules-of-hooks
-  const { isSignedIn, isLoaded, signOut } = useClerkAuth()
+  const { isSignedIn, isLoaded, signOut, getToken } = useClerkAuth()
   const fallbackUser = useCachedFallback(isLoaded)
   const offlineSignedIn = !isLoaded && fallbackUser !== null
 
@@ -116,6 +117,7 @@ export function useAuth() {
     isSignedIn: (isSignedIn ?? false) || offlineSignedIn,
     isLoaded: isLoaded || offlineSignedIn,
     signOut: async () => {
+      await unregisterPush(getToken)
       await clearCachedUser()
       await signOut()
     },

@@ -12,15 +12,18 @@ import { useCurrency } from "@/hooks/use-currency"
 import { useOfflineQuery } from "@/hooks/use-offline-query"
 import { useToast } from "@/components/toast"
 import { fetchTable, insertRow, updateRow } from "@/lib/offline"
-import { lastAccountKey, resolveRememberedAccount, selectableAccounts } from "@/lib/accounts/transaction-account"
+import { lastAccountKey, resolveRememberedAccount } from "@/lib/accounts/transaction-account"
 import { preferredAccount } from "@/lib/default-account"
 import { isValidISODate, todayLocalISO } from "@/lib/accounts/account-actions"
+import { NewPartyFields } from "@/components/ui/new-party-fields"
+import { useAccounts } from "@/hooks/use-accounts"
+import { amountToField, fieldToInr } from "@/lib/money-input"
 import { isCreditCard } from "@/lib/finance/accounts"
 import { entryOutstanding, isEntryOpen, outstandingByEntry } from "@/lib/finance/parties"
 import { spendGuardFor, transactionDateError } from "@/lib/finance/transaction-guard"
 import { useQueryClient } from "@tanstack/react-query"
 import { PARTY_TRANSACTION_TYPES } from "@/lib/constants"
-import type { Account, Party, PartyTransaction, Transaction } from "@/lib/types"
+import type { Party, PartyTransaction, Transaction } from "@/lib/types"
 
 export type PtType = "lent" | "received_back" | "borrowed" | "paid_back"
 
@@ -44,7 +47,7 @@ export function PartyTransactionForm({
 }) {
   const { user } = useUser()
   const { activeProfile } = useProfile()
-  const { symbol } = useCurrency()
+  const { symbol, currency, convert, toINR, formatCurrency } = useCurrency()
   const toast = useToast()
   const qc = useQueryClient()
 
@@ -54,8 +57,9 @@ export function PartyTransactionForm({
 
   const [type, setType] = useState<PtType>(preselectedType ?? "lent")
   const [partyId, setPartyId] = useState(preselectedPartyId ?? "")
-  const [newPartyName, setNewPartyName] = useState("")
-  const [amount, setAmount] = useState(prefillAmount ? String(prefillAmount) : "")
+  // Entries are stored in INR; the field shows the display currency.
+  const [prefill, setPrefill] = useState(() => ({ text: amountToField(prefillAmount, convert), inr: prefillAmount }))
+  const [amount, setAmount] = useState(prefill.text)
   const [date, setDate] = useState(todayLocalISO())
   const [dueDate, setDueDate] = useState("")
   const [notes, setNotes] = useState("")
@@ -66,11 +70,7 @@ export function PartyTransactionForm({
   const [preferred, setPreferred] = useState("")
 
   const { data: entries = [] } = useOfflineQuery<PartyTransaction>("party_transactions", user?.id, {})
-  const { data: accounts = [] } = useOfflineQuery<Account>("accounts", user?.id, {
-    filters: activeProfile ? [{ column: "profile_id", op: "eq", value: activeProfile.id }] : undefined,
-    enabled: !!activeProfile,
-    order: { column: "created_at", ascending: true },
-  })
+  const { accounts, isFetched: accountsFetched } = useAccounts()
   const profileId = activeProfile?.id
 
   // Lending and paying back take money out; borrowing and being repaid bring it in.
@@ -83,8 +83,10 @@ export function PartyTransactionForm({
     preferredAccount(profileId, accounts, direction).then((id) => { if (!stale) setPreferred(id) })
     return () => { stale = true }
   }, [profileId, accounts, direction])
-  // Until one is picked, start with the default account. Money in never goes to a card.
-  const accountId = resolveRememberedAccount(pickedAccount ?? preferred, accounts, direction)
+  // Until one is picked, start with the default account, which is never a card for money coming in.
+  const accountId = pickedAccount === null
+    ? resolveRememberedAccount(preferred, accounts, direction)
+    : accounts.some((a) => a.id === pickedAccount) ? pickedAccount : ""
 
   // Open entries this repayment could settle: same person, matching direction.
   const outstanding = outstandingByEntry(entries)
@@ -96,9 +98,10 @@ export function PartyTransactionForm({
   const partyOptions = parties.map((p) => ({ id: p.id, label: p.name }))
 
   const onSubmit = async () => {
-    if (!user) return
-    const amt = parseFloat(amount)
-    if (!partyId && !newPartyName.trim()) return setError("Pick a party or add a new one.")
+    if (!user || saving) return
+    const amt = fieldToInr(amount, (n) => toINR(n, currency), prefill)
+    if (!partyId) return setError("Pick a party or add a new one.")
+    if (!accountsFetched) return setError("Your accounts are still loading. Try again in a moment.")
     if (!(amt > 0)) return setError("Enter an amount greater than 0.")
     const account = accounts.find((x) => x.id === accountId)
     const dateError = transactionDateError(date, account)
@@ -112,27 +115,11 @@ export function PartyTransactionForm({
     setError(null)
     setSaving(true)
     try {
-      // Resolve the party (create one on the fly if a name was typed).
-      let resolvedPartyId = partyId
-      let partyName = parties.find((p) => p.id === partyId)?.name ?? "Party"
-      if (!resolvedPartyId && newPartyName.trim()) {
-        const { data } = await insertRow<Party>("parties", {
-          user_id: user.id,
-          name: newPartyName.trim(),
-        })
-        if (data) {
-          resolvedPartyId = data.id
-          partyName = data.name
-        }
-      }
-      if (!resolvedPartyId) {
-        toast.error("Couldn't resolve party.")
-        return
-      }
+      const partyName = parties.find((p) => p.id === partyId)?.name ?? "Party"
 
       const { data: pt, error } = await insertRow<{ id: string }>("party_transactions", {
         user_id: user.id,
-        party_id: resolvedPartyId,
+        party_id: partyId,
         type,
         amount: amt,
         currency: "INR",
@@ -166,7 +153,8 @@ export function PartyTransactionForm({
           currency: "INR",
           account_id: accountId || null,
         })
-        if (tx) await updateRow("party_transactions", pt.id, { linked_transaction_id: tx.id })
+        if (!tx) toast.error("The entry was saved, but not its transaction. Add it in Track.")
+        else await updateRow("party_transactions", pt.id, { linked_transaction_id: tx.id })
         const key = lastAccountKey(activeProfile.id)
         ;(accountId ? AsyncStorage.setItem(key, accountId) : AsyncStorage.removeItem(key)).catch(() => {})
       }
@@ -195,20 +183,28 @@ export function PartyTransactionForm({
       <Field label="Type">
         <Dropdown options={TYPE_OPTIONS} value={type} onChange={setType} />
       </Field>
-      {parties.length > 0 && (
-        <Field label="Party">
-          <Dropdown options={partyOptions} value={partyId} onChange={(id) => { setPartyId(id); setNewPartyName("") }} />
-        </Field>
-      )}
+      <Field label="Party">
+        {parties.length > 0 && <Dropdown options={partyOptions} value={partyId} onChange={setPartyId} />}
+        {user && <NewPartyFields userId={user.id} onAdded={(p) => setPartyId(p.id)} />}
+      </Field>
       {settleable.length > 0 && (
         <Field label="Settles which entry?">
           <Dropdown
             options={[
-              { id: "", label: "Automatic" },
-              ...settleable.map((e) => ({ id: e.id, label: `${e.date} · ${symbol}${entryOutstanding(e, outstanding).toLocaleString("en-IN")} left` })),
+              { id: "", label: "Automatic (newest first)" },
+              ...settleable.map((e) => ({ id: e.id, label: `${e.date} · ${formatCurrency(entryOutstanding(e, outstanding))} left` })),
             ]}
             value={settlesId}
-            onChange={setSettles}
+            onChange={(id) => {
+              setSettles(id)
+              // Fill in what is left on that entry; it can still be changed for a part payment.
+              const entry = settleable.find((e) => e.id === id)
+              if (!entry) return
+              const left = entryOutstanding(entry, outstanding)
+              const text = amountToField(left, convert)
+              setPrefill({ text, inr: left })
+              setAmount(text)
+            }}
           />
         </Field>
       )}
@@ -217,16 +213,13 @@ export function PartyTransactionForm({
           <Dropdown
             options={[
               { id: "", label: "Not tracked" },
-              ...selectableAccounts(accounts, moneyOut ? "expense" : "income").map((x) => ({ id: x.id, label: isCreditCard(x) ? `${x.name} (card)` : x.name })),
+              ...accounts.map((x) => ({ id: x.id, label: isCreditCard(x) ? `${x.name} (card)` : x.name })),
             ]}
             value={accountId}
             onChange={setPickedAccount}
           />
         </Field>
       )}
-      <Field label={parties.length > 0 ? "Or add a new party" : "Party name"}>
-        <TextField value={newPartyName} onChangeText={(v) => { setNewPartyName(v); if (v.trim()) setPartyId("") }} placeholder="e.g. Rahul" />
-      </Field>
       <Field label={`Amount (${symbol})`}>
         <TextField value={amount} onChangeText={setAmount} placeholder="0" keyboardType="decimal-pad" big />
       </Field>

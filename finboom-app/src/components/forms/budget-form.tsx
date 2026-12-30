@@ -52,9 +52,8 @@ export function BudgetForm({
       category,
       amount: parseFloat(amount) || 0,
     }
-    if (editing) await update.mutateAsync({ id: editing.id, data })
-    else await insert.mutateAsync(data)
-    onClose()
+    const res = editing ? await update.mutateAsync({ id: editing.id, data }) : await insert.mutateAsync(data)
+    if (!res.error) onClose()
   }
 
   return (
@@ -66,12 +65,12 @@ export function BudgetForm({
       submitting={submitting}
       submitDisabled={!category || !(parseFloat(amount) > 0)}
       onSubmit={onSubmit}
-      onDelete={editing ? async () => { await del.mutateAsync(editing.id); onClose() } : undefined}
+      onDelete={editing ? async () => { const res = await del.mutateAsync(editing.id); if (!res.error) onClose() } : undefined}
     >
       <Field label="Category">
         <Dropdown options={options} value={category} onChange={setCategory} />
       </Field>
-      <Field label="Monthly Limit">
+      <Field label="Monthly Limit (₹)">
         <TextField value={amount} onChangeText={setAmount} placeholder="0" keyboardType="decimal-pad" />
       </Field>
     </FormSheet>

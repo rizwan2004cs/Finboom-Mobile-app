@@ -120,8 +120,10 @@ export default function DashboardScreen() {
 
   const d = buildDashboard({ assets, liabilities, accounts, transactions, snapshots, partyTransactions, goals, sips, sipPayments })
   const { wealth } = d
+  // Party entries without a transaction belong to no profile, so they count in every one.
+  const unlinked = partyTransactions.some((x) => !x.linked_transaction_id)
   const change = d.netWorthChangePct
-  const trend = snapshots.map((x) => ({ value: Number(x.net_worth) || 0, label: fullDate(x.snapshot_date) }))
+  const trend = snapshots.slice(-12).map((x) => ({ value: Number(x.net_worth) || 0, label: fullDate(x.snapshot_date) }))
   const series = t.scheme === "dark" ? CHART_SERIES_DARK : CHART_SERIES
   const color = (i: number) => series[i % series.length]
 
@@ -177,7 +179,7 @@ export default function DashboardScreen() {
             <GlassCard padding={20}>
               <CardHead title="Cash & Bank" Icon={Landmark} />
               <Text style={[styles.big, { color: t.ink }]}>{formatCompact(wealth.cashAndBank)}</Text>
-              {d.cashAccounts.slice(0, 3).map(({ account, balance }) => (
+              {[...d.cashAccounts].sort((a, b) => b.balance - a.balance).slice(0, 3).map(({ account, balance }) => (
                 <AccountLine key={account.id} Icon={account.type === "cash" ? Banknote : Landmark} name={account.name} value={formatCompact(balance)} />
               ))}
               {d.cashAccounts.length > 3 && <Text style={[styles.small, { color: t.inkFaint }]}>+{d.cashAccounts.length - 3} more</Text>}
@@ -203,8 +205,8 @@ export default function DashboardScreen() {
         )}
 
         {(d.totalReceivable > 0 || d.receivableIn30 > 0) && [
-          { label: "TOTAL RECEIVABLE", value: d.totalReceivable, sub: "from parties", Icon: HandCoins },
-          { label: "RECEIVABLE IN 30 DAYS", value: d.receivableIn30, sub: "upcoming dues", Icon: Clock },
+          { label: "TOTAL RECEIVABLE", value: d.totalReceivable, sub: unlinked ? "from parties · includes entries across all profiles" : "from parties", Icon: HandCoins },
+          { label: "RECEIVABLE IN 30 DAYS", value: d.receivableIn30, sub: unlinked ? "upcoming dues · across all profiles" : "upcoming dues", Icon: Clock },
         ].map((r) => (
           <Pressable key={r.label} onPress={go("/parties")} pressScale={0.99} accessibilityRole="button">
             <GlassCard padding={20}>

@@ -24,6 +24,9 @@ import { useCurrency } from "@/hooks/use-currency"
 import { ASSET_CLASSES } from "@/lib/constants"
 import { countByClass, matchesClasses, toggleClass } from "@/lib/finance/asset-filter"
 import { ASSET_SORT_OPTIONS, defaultSortDir, returnsPct, sortAssets, type AssetSortKey, type SortDir } from "@/lib/finance/sort-assets"
+import { useQueryClient } from "@tanstack/react-query"
+import { deleteRow } from "@/lib/offline"
+import { GlassButton } from "@/components/ui/glass-button"
 import type { Asset } from "@/lib/types"
 
 export default function AssetsScreen() {
@@ -38,6 +41,7 @@ export default function AssetsScreen() {
   const [importOpen, setImportOpen] = useState(false)
   const [query, setQuery] = useState("")
   const del = useDeleteMutation("assets", { successMessage: "Asset deleted" })
+  const qc = useQueryClient()
   const [classes, setClasses] = useState<string[]>([])
   const [sortKey, setSortKey] = useState<AssetSortKey>("value")
   const [sortDir, setSortDir] = useState<SortDir>("desc")
@@ -58,6 +62,23 @@ export default function AssetsScreen() {
       { text: "Cancel", style: "cancel" },
       { text: "Delete", style: "destructive", onPress: () => del.mutate(a.id) },
     ])
+
+  // Offered only with exactly one class picked, so one tap can never wipe several.
+  const only = classes.length === 1 ? ASSET_CLASSES.find((c) => c.id === classes[0]) : undefined
+  const clearClass = () => {
+    const rows = assets.filter((a) => a.asset_class === only?.id)
+    Alert.alert(`Delete all ${rows.length} assets in "${only?.label}"?`, "This can't be undone.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete all",
+        style: "destructive",
+        onPress: async () => {
+          for (const a of rows) await deleteRow("assets", a.id)
+          qc.invalidateQueries({ queryKey: ["assets"] })
+        },
+      },
+    ])
+  }
 
   return (
     <>
@@ -127,6 +148,7 @@ export default function AssetsScreen() {
                 {sortDir === "asc" ? <ArrowUp size={17} color={t.ink} /> : <ArrowDown size={17} color={t.ink} />}
               </Pressable>
             </View>
+            {only && !!counts[only.id] && <GlassButton label={`Clear all ${only.label}`} variant="destructive" onPress={clearClass} />}
           </View>
         )}
 

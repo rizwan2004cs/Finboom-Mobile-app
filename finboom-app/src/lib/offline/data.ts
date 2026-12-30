@@ -12,7 +12,7 @@
 import * as Crypto from "expo-crypto"
 import { createClient } from "@/supabase/client"
 import { getAll, put, putAll, remove as idbRemove, DATA_STORES, type StoreName } from "./db"
-import { enqueue } from "./queue"
+import { enqueue, getQueue } from "./queue"
 import { isOnline } from "./net"
 import { emitWriteError } from "./events"
 
@@ -87,6 +87,8 @@ export async function fetchTable<T>(
   return promise
 }
 
+const PAGE_SIZE = 1000
+
 async function _fetchTableImpl<T>(
   table: string,
   store: StoreName,
@@ -101,31 +103,46 @@ async function _fetchTableImpl<T>(
   if (isOnline()) {
     try {
       const supabase = createClient()
-      let query = supabase.from(table).select("*").eq("user_id", userId)
-      if (options?.filters) {
-        for (const f of options.filters) {
+      const build = () => {
+        let query = supabase.from(table).select("*").eq("user_id", userId)
+        for (const f of options?.filters ?? []) {
           if (f.op === "eq") query = query.eq(f.column, f.value)
           else if (f.op === "gte") query = query.gte(f.column, f.value)
           else if (f.op === "lte") query = query.lte(f.column, f.value)
         }
+        if (options?.order) query = query.order(options.order.column, { ascending: options.order.ascending })
+        return query
       }
-      if (options?.order) query = query.order(options.order.column, { ascending: options.order.ascending })
-      if (options?.limit) query = query.limit(options.limit)
-      const { data, error } = await query
-      if (error) throw error
+      let data: unknown[] = []
+      if (options?.limit) {
+        const res = await build().limit(options.limit)
+        if (res.error) throw res.error
+        data = res.data ?? []
+      } else {
+        // The server returns at most a page of rows per request; read every page so balances and
+        // totals never miss older entries. `id` breaks ties so pages can't overlap.
+        for (let from = 0; ; from += PAGE_SIZE) {
+          const res = await build().order("id").range(from, from + PAGE_SIZE - 1)
+          if (res.error) throw res.error
+          data.push(...(res.data ?? []))
+          if ((res.data ?? []).length < PAGE_SIZE) break
+        }
+      }
 
       // Cache the fetched data in background (don't block return)
       if (!options?.filters) {
-        putAll(store, data || []).catch(() => {})
+        // Never replace the cache while writes are still waiting: it would hide them.
+        getQueue().then((q) => (q.length ? undefined : putAll(store, data))).catch(() => {})
       }
-      return (data || []) as T[]
+      return data as T[]
     } catch (err) {
+      // Fall through to the cache below so filters, order and limit still apply. Returning the raw
+      // store here would mix in rows from other profiles.
       console.warn(`[offline] Supabase fetch failed for ${table}, using cache:`, err)
-      return getAll<T>(store)
     }
   }
 
-  // Offline: read from cache
+  // Offline (or the fetch failed): read from cache
   let cached = await getAll<T>(store)
 
   // Apply client-side filters for offline
@@ -174,12 +191,17 @@ export async function insertRow<T extends { id?: string }>(
 
   // Generate a temporary ID for offline inserts
   const tempId = (data.id as string) || Crypto.randomUUID()
-  const record = { ...data, id: tempId }
+  // created_at keeps same-day entries in order until they sync. updated_at is left to the server, so a
+  // row made offline and sent later still counts as new for other devices.
+  const record = { ...data, id: tempId, created_at: (data.created_at as string) || new Date().toISOString() }
+  // Send our own id: if the reply is lost and the write is queued, the retry can't create a second row.
+  const payload: Record<string, unknown> = { ...data, id: tempId }
+  delete payload.updated_at
 
   if (isOnline()) {
     try {
       const supabase = createClient()
-      const { data: result, error } = await supabase.from(table).insert(data).select().single()
+      const { data: result, error } = await supabase.from(table).insert(payload).select().single()
       if (error) throw error
       // Cache the server-returned row (with real ID)
       await put(store, result)
@@ -199,8 +221,8 @@ export async function insertRow<T extends { id?: string }>(
   // otherwise the server would assign a new id and the next sync would create a
   // duplicate alongside this temp row.
   await put(store, record)
-  await enqueue(table, "insert", record)
-  return { data: record as T, error: null, offline: true }
+  await enqueue(table, "insert", { ...payload, created_at: record.created_at })
+  return { data: record as unknown as T, error: null, offline: true }
 }
 
 /**

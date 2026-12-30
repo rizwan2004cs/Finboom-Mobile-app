@@ -22,10 +22,12 @@ import { isCreditCard } from "@/lib/finance/accounts"
 import {
   accountTagError,
   lastAccountKey,
-  selectableAccounts,
 } from "@/lib/accounts/transaction-account"
 import { TRANSFER_CATEGORY, ADJUSTMENT_CATEGORY } from "@/lib/constants"
-import type { Account, PartyTransaction, Transaction, Party } from "@/lib/types"
+import { NewPartyFields } from "@/components/ui/new-party-fields"
+import { useAccounts } from "@/hooks/use-accounts"
+import { amountToField, fieldToInr } from "@/lib/money-input"
+import type { PartyTransaction, Transaction, Party } from "@/lib/types"
 
 type TxType = "income" | "expense"
 
@@ -40,7 +42,7 @@ export function TransactionForm({
 }) {
   const { user } = useUser()
   const { activeProfile } = useProfile()
-  const { symbol } = useCurrency()
+  const { symbol, currency, convert, toINR } = useCurrency()
   const insert = useInsertMutation<Transaction>("transactions", { successMessage: "Transaction added" })
   const update = useUpdateMutation<Transaction>("transactions", { successMessage: "Transaction updated" })
   const qc = useQueryClient()
@@ -54,21 +56,13 @@ export function TransactionForm({
     order: { column: "name", ascending: true },
   })
 
-  const profileFilter = activeProfile
-    ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }]
-    : undefined
-  const { data: accounts = [], isFetched: accountsFetched } = useOfflineQuery<Account>("accounts", user?.id, {
-    filters: profileFilter,
-    enabled: !!activeProfile,
-    order: { column: "created_at", ascending: true },
-  })
-  const { data: allTransactions = [] } = useOfflineQuery<Transaction>("transactions", user?.id, {
-    filters: profileFilter,
-    enabled: !!activeProfile,
-  })
+  const { accounts, isFetched: accountsFetched } = useAccounts()
 
   const [type, setType] = useState<TxType>((editing?.type as TxType) ?? "expense")
-  const [amount, setAmount] = useState(editing?.amount?.toString() ?? "")
+  // Stored amounts are INR; the field shows the display currency.
+  const [initialAmount] = useState(() => amountToField(editing?.amount, convert))
+  const [amount, setAmount] = useState(initialAmount)
+  const [saving, setSaving] = useState(false)
   const [category, setCategory] = useState(editing?.category ?? "")
   const [description, setDescription] = useState(editing?.description ?? "")
   const [date, setDate] = useState(editing?.date ?? todayLocalISO())
@@ -96,17 +90,18 @@ export function TransactionForm({
     return () => {
       cancelled = true
     }
-    // Re-resolve when the direction changes (a card can't receive income).
+    // Re-resolve when the direction changes: money coming in never defaults to a card.
   }, [editing, activeProfile, accountsFetched, accounts, type])
 
   const accountOptions = [
     { id: "", label: "Not tracked" },
-    ...selectableAccounts(accounts, type).map((a) => ({
+    ...accounts.map((a) => ({
       id: a.id,
       label: isCreditCard(a) ? `${a.name} (card)` : a.name,
     })),
   ]
-  const validAccountId = accounts.some((a) => a.id === accountId) ? accountId : ""
+  // Until the list is in, keep the tag as it is: dropping it here would silently untag the entry.
+  const validAccountId = !accountsFetched || accounts.some((a) => a.id === accountId) ? accountId : ""
 
   // Card bill payments are recorded from Cash & Bank, never as a plain expense.
   const pickableExpense = EXPENSE_CATEGORIES.filter((c) => c.id !== CREDIT_CARD_BILL_CATEGORY)
@@ -114,22 +109,35 @@ export function TransactionForm({
   const categoryOptions = categories.map((c) => ({ id: c.id, label: c.label }))
   const partyOptions = [{ id: "", label: "For myself" }, ...parties.map((p) => ({ id: p.id, label: p.name }))]
 
-  const submitting = insert.isPending || update.isPending
 
   const onSubmit = async () => {
-    if (!user || !activeProfile || !amount) return
-    const amt = parseFloat(amount) || 0
+    if (saving) return
+    setSaving(true)
+    try {
+      await save()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const save = async () => {
+    if (!user || !activeProfile) return
+    if (editing?.transfer_group_id) return setError("This entry is one side of a transfer: manage it from Cash & Bank.")
+    const amt = fieldToInr(amount, (n) => toINR(n, currency), editing ? { text: initialAmount, inr: Number(editing.amount) } : undefined)
+    if (!(amt > 0)) return setError("Enter an amount greater than 0.")
     const cat = category || categories[0].id
 
     if (!isMovement) {
       const tagged = validAccountId ? accounts.find((a) => a.id === validAccountId) : undefined
-      const others = allTransactions.filter((t) => t.id !== editing?.id)
+      // Read fresh: the balance check must not run on a list that is still loading.
+      const others = tagged ? (await fetchTable<Transaction>("transactions", user.id)).filter((t) => t.id !== editing?.id) : []
       const problem = transactionDateError(date, tagged) ?? accountTagError(tagged, { type, amount: amt, date }, others)
       if (problem) {
         setError(problem)
         return
       }
     }
+    if (!editing && type === "expense" && partyId && dueDate && dueDate < date) return setError("Due date cannot be before the transaction date.")
     setError(null)
 
     if (editing) {
@@ -144,8 +152,9 @@ export function TransactionForm({
           ...(isMovement ? {} : { account_id: validAccountId || null }),
         },
       })
+      if (res.error) return
       // Keep the linked party entry on the same amount and date, or remove it if the direction flipped.
-      if (!res.error && !isMovement) {
+      if (!isMovement) {
         const linked = (await fetchTable<PartyTransaction>("party_transactions", user.id)).filter((p) => p.linked_transaction_id === editing.id)
         for (const p of linked) {
           const expected = p.type === "borrowed" || p.type === "received_back" ? "income" : "expense"
@@ -166,8 +175,9 @@ export function TransactionForm({
         currency: "INR",
         account_id: validAccountId || null,
       })
+      if (res.error) return
       if (type === "expense" && partyId && res?.data) {
-        await insertRow("party_transactions", {
+        const link = await insertRow("party_transactions", {
           user_id: user.id,
           party_id: partyId,
           type: "lent",
@@ -178,11 +188,12 @@ export function TransactionForm({
           notes: description || null,
           linked_transaction_id: res.data.id,
         })
+        if (link.error) toast.error("The expense was saved, but not the party entry. Add it from Parties.")
         refreshLinked()
       }
     }
     // Remember the account for the next entry on this profile ("" forgets it).
-    if (!isMovement) {
+    if (!editing && accountsFetched) {
       const key = lastAccountKey(activeProfile.id)
       ;(validAccountId ? AsyncStorage.setItem(key, validAccountId) : AsyncStorage.removeItem(key)).catch(() => {})
     }
@@ -195,10 +206,11 @@ export function TransactionForm({
       onClose={onClose}
       title={editing ? "Edit Transaction" : "Add Transaction"}
       submitLabel={editing ? "Update" : "Add Transaction"}
-      submitting={submitting}
+      submitting={saving}
       submitDisabled={!amount}
       error={error}
       onSubmit={onSubmit}
+      confirmDelete={editing ? "Delete this transaction?" : undefined}
       onDelete={editing ? async () => {
         const { error: failed } = await deleteTransactionWithLinks(user!.id, editing)
         refreshLinked()
@@ -217,9 +229,6 @@ export function TransactionForm({
           setType(v)
           setCategory("")
           setError(null)
-          // A credit card can't receive income.
-          const current = accounts.find((a) => a.id === accountId)
-          if (v === "income" && current && isCreditCard(current)) setAccountId("")
         }}
       />
       <Field label={`Amount (${symbol})`}>
@@ -250,9 +259,10 @@ export function TransactionForm({
       <Field label="Date">
         <DateInput value={date} onChange={setDate} />
       </Field>
-      {!editing && type === "expense" && parties.length > 0 && (
+      {!editing && type === "expense" && (
         <Field label="Spent for (optional)" hint="If spent for someone, it's tracked as a receivable.">
           <Dropdown options={partyOptions} value={partyId} onChange={setPartyId} />
+          {user && <NewPartyFields userId={user.id} onAdded={(p) => setPartyId(p.id)} />}
         </Field>
       )}
       {!editing && type === "expense" && partyId !== "" && (
