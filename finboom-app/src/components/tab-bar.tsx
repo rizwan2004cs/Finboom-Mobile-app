@@ -3,7 +3,8 @@
 // MobileBottomNav (tabs: Home / Assets / Track / Loans + More sheet grid).
 
 import { useState } from "react"
-import { View, StyleSheet, Modal } from "react-native"
+import { View, StyleSheet, } from "react-native"
+import { BottomSheet } from "@/components/ui/bottom-sheet"
 import { Text } from "@/components/ui/text"
 import { Pressable } from "@/components/ui/pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
@@ -26,7 +27,6 @@ import {
   Users,
   Settings,
   BarChart3,
-  X,
   Landmark,
   Sparkles,
   type LucideIcon,
@@ -42,18 +42,19 @@ const TABS: { name: string; label: string; icon: LucideIcon }[] = [
 ]
 
 const MORE_ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/accounts", label: "Cash & Bank", icon: Landmark },
   { href: "/budget", label: "Budget", icon: PiggyBank },
   { href: "/parties", label: "Parties", icon: HandCoins },
   { href: "/goals", label: "Goals", icon: Target },
   { href: "/sips", label: "SIPs", icon: Repeat },
   { href: "/snapshots", label: "Snapshots", icon: Camera },
+  { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/health", label: "Health", icon: Heart },
   { href: "/tools", label: "Calculators", icon: Calculator },
   { href: "/profiles", label: "Profiles", icon: Users },
   { href: "/settings", label: "Settings", icon: Settings },
 ]
+const ROWS = Array.from({ length: Math.ceil(MORE_ITEMS.length / 3) }, (_, i) => MORE_ITEMS.slice(i * 3, i * 3 + 3))
 
 export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
   const t = useTheme()
@@ -64,6 +65,8 @@ export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
 
   const activeName = state.routes[state.index]?.name
 
+  const moreActive = sheetOpen || !TABS.some((x) => x.name === activeName)
+
   const go = (name: string) => {
     Haptics.selectionAsync().catch(() => {})
     navigation.navigate(name)
@@ -71,7 +74,7 @@ export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
 
   const openMore = (href: string) => {
     setSheetOpen(false)
-    router.push(href as never)
+    router.navigate(href as never)
   }
 
   return (
@@ -105,8 +108,8 @@ export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
                 accessibilityLabel={tab.label}
                 pressScale={0.94}
               >
-                <Icon size={22} color={active ? t.accent : t.inkFaint} strokeWidth={active ? 2 : 1.6} />
-                <Text style={[styles.label, { color: active ? t.accent : t.inkFaint }]}>{tab.label}</Text>
+                <Icon size={22} color={active ? t.ink : t.inkFaint} strokeWidth={active ? 2 : 1.6} />
+                <Text style={[styles.label, { color: active ? t.ink : t.inkFaint }]}>{tab.label}</Text>
               </Pressable>
             )
           })}
@@ -117,46 +120,38 @@ export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
             accessibilityLabel="More"
             pressScale={0.94}
           >
-            <MoreHorizontal size={22} color={t.inkFaint} strokeWidth={1.6} />
-            <Text style={[styles.label, { color: t.inkFaint }]}>More</Text>
+            <MoreHorizontal size={22} color={moreActive ? t.ink : t.inkFaint} strokeWidth={moreActive ? 2 : 1.6} />
+            <Text style={[styles.label, { color: moreActive ? t.ink : t.inkFaint }]}>More</Text>
           </Pressable>
         </View>
       </View>
 
-      <Modal
-        visible={sheetOpen}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setSheetOpen(false)}
-      >
-        <Pressable style={styles.backdrop} onPress={() => setSheetOpen(false)} />
-        <View style={[styles.sheet, { backgroundColor: t.canvas, paddingBottom: insets.bottom + 16 }]}>
-          <View style={styles.sheetHandle}>
-            <View style={[styles.handle, { backgroundColor: t.inkFaint }]} />
-          </View>
-          <View style={styles.sheetHeader}>
-            <Text style={[styles.sheetTitle, { color: t.ink }]}>More</Text>
-            <Pressable onPress={() => setSheetOpen(false)} style={[styles.closeBtn, { backgroundColor: t.glass }]}>
-              <X size={16} color={t.ink} strokeWidth={2.5} />
-            </Pressable>
-          </View>
-          <View style={styles.grid}>
-            {MORE_ITEMS.map((item) => {
-              const Icon = item.icon
-              return (
-                <Pressable
-                  key={item.href}
-                  style={[styles.gridItem, { backgroundColor: t.surface, borderColor: t.border }]}
-                  onPress={() => openMore(item.href)}
-                >
-                  <Icon size={22} color={t.ink} strokeWidth={1.6} />
-                  <Text style={[styles.gridLabel, { color: t.ink }]}>{item.label}</Text>
-                </Pressable>
-              )
-            })}
-          </View>
+      <BottomSheet visible={sheetOpen} onClose={() => setSheetOpen(false)} title="More" background={t.sunken}>
+        <View style={[styles.grid, { paddingBottom: insets.bottom + 16 }]}>
+          {ROWS.map((row, i) => (
+            <View key={i} style={styles.gridRow}>
+              {row.map((item) => {
+                const active = item.href === `/${activeName?.replace("/index", "")}`
+                const Icon = item.icon
+                return (
+                  <Pressable
+                    key={item.href}
+                    style={[styles.tile, { backgroundColor: active ? t.ink : t.surface }]}
+                    onPress={() => openMore(item.href)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <Icon size={22} color={active ? t.canvas : t.inkMuted} strokeWidth={1.5} />
+                    <Text style={[styles.tileText, { color: active ? t.canvas : t.inkMuted }]} numberOfLines={1}>{item.label}</Text>
+                  </Pressable>
+                )
+              })}
+              {/* keep a short last row aligned to the columns above */}
+              {Array.from({ length: 3 - row.length }, (_, k) => <View key={k} style={styles.flex} />)}
+            </View>
+          ))}
         </View>
-      </Modal>
+      </BottomSheet>
     </>
   )
 }
@@ -168,51 +163,23 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     paddingHorizontal: 16,
-    height: 40,
-    borderRadius: 999,
+    height: 46,
+    borderRadius: 10,
     borderWidth: 1,
+    shadowColor: "#1E2A36",
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 4,
   },
   askText: { fontSize: 13, fontWeight: "600" },
   host: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopWidth: 1 },
   barRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-around", paddingTop: 8, paddingBottom: 8 },
   item: { alignItems: "center", justifyContent: "center", gap: 3, minWidth: 64, minHeight: 48 },
   label: { fontSize: 11, fontWeight: "500" },
-  backdrop: { flex: 1, backgroundColor: "rgba(12,14,17,0.45)" },
-  sheet: {
-    borderTopLeftRadius: 10,
-    borderTopRightRadius: 10,
-    paddingHorizontal: 16,
-  },
-  sheetHandle: { alignItems: "center", paddingTop: 8 },
-  handle: { width: 36, height: 4, borderRadius: 2, opacity: 0.5 },
-  sheetHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: 10,
-  },
-  sheetTitle: { fontSize: 16, fontWeight: "700" },
-  closeBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 10,
-    paddingTop: 4,
-  },
-  gridItem: {
-    width: "31%",
-    aspectRatio: 1,
-    borderRadius: 10,
-    borderWidth: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-  },
-  gridLabel: { fontSize: 11, fontWeight: "600" },
+  flex: { flex: 1, paddingHorizontal: 4 }, // same padding as a tile, so columns line up
+  grid: { paddingHorizontal: 16, paddingTop: 2, gap: 8 },
+  gridRow: { flexDirection: "row", gap: 8 },
+  tile: { flex: 1, alignItems: "center", gap: 8, paddingVertical: 16, paddingHorizontal: 4, borderRadius: 8 },
+  tileText: { fontSize: 12, fontWeight: "500" },
 })

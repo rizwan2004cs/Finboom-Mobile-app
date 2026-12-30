@@ -22,6 +22,8 @@ export interface ThemeTokens {
   inkMuted: string
   /** Tertiary text and placeholders (--ink-44 tier): the floor for any text. */
   inkFaint: string
+  /** Inputs, dropdowns and segmented controls (--surface-sunken). */
+  sunken: string
   /** Wash for hover/pressed/zebra and sunken fields (--ink-06). */
   wash: string
   /** 1px hairline border (--ink-12). */
@@ -42,6 +44,7 @@ const LIGHT: ThemeTokens = {
   scheme: "light",
   canvas: "#FBFCFD",
   surface: "#FFFFFF",
+  sunken: "#F4F6F8",
   ink: "#1E2A36",
   inkMuted: "rgba(30,42,54,0.78)",
   inkFaint: "rgba(30,42,54,0.68)",
@@ -59,6 +62,7 @@ const DARK: ThemeTokens = {
   scheme: "dark",
   canvas: "#0C0E11",
   surface: "#14171B",
+  sunken: "#1A1E23",
   ink: "#E8EDF2",
   inkMuted: "rgba(232,237,242,0.74)",
   inkFaint: "rgba(232,237,242,0.56)",

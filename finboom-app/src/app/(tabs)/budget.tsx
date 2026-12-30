@@ -5,11 +5,10 @@ import { View, StyleSheet, RefreshControl } from "react-native"
 import { Text } from "@/components/ui/text"
 import { Pressable } from "@/components/ui/pressable"
 import { useRouter } from "expo-router"
-import { PiggyBank } from "lucide-react-native"
-import { Screen } from "@/components/screen"
+import { Plus, PiggyBank } from "lucide-react-native"
+import { HeadingButton, Screen } from "@/components/screen"
 import { GlassCard } from "@/components/ui/glass-card"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Fab } from "@/components/ui/fab"
 import { BudgetForm } from "@/components/forms/budget-form"
 import { useTheme } from "@/theme"
 import { useUser } from "@/hooks/use-auth"
@@ -78,6 +77,8 @@ export default function BudgetScreen() {
       <Screen
         title="Budget"
         onBack={() => router.back()}
+        subtitle="Plan your monthly spending"
+        right={<HeadingButton Icon={Plus} label="Add budget" primary onPress={openAdd} />}
         refreshControl={
           <RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />
         }
@@ -103,7 +104,7 @@ export default function BudgetScreen() {
                     <View
                       style={[
                         styles.fill,
-                        { width: `${Math.min(100, pct)}%`, backgroundColor: over ? t.negative : t.positive },
+                        { width: `${Math.min(100, pct)}%`, backgroundColor: over ? t.negative : t.ink },
                       ]}
                     />
                   </View>
@@ -113,7 +114,6 @@ export default function BudgetScreen() {
           })
         )}
       </Screen>
-      <Fab onPress={openAdd} />
       {formOpen && (
         <BudgetForm
           key={editing?.id ?? "new"}

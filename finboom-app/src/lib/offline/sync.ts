@@ -11,6 +11,7 @@ import { AppState } from "react-native"
 import NetInfo from "@react-native-community/netinfo"
 import { createClient } from "@/supabase/client"
 import { getQueue, dequeue, setRetries, type QueuedMutation } from "./queue"
+import { PREVIEW } from "@/dev/preview"
 import { putAll, bulkPut, clearAllStores, setMeta, getMeta, DATA_STORES, type DataStore } from "./db"
 import { isOnline } from "./net"
 
@@ -71,6 +72,7 @@ async function replayMutation(m: QueuedMutation): Promise<boolean> {
 
 /** Replay all queued mutations in order. */
 export async function replayQueue(): Promise<{ success: number; failed: number; dropped: number }> {
+  if (PREVIEW) return { success: 0, failed: 0, dropped: 0 }
   const queue = await getQueue()
   let success = 0
   let failed = 0
@@ -165,6 +167,8 @@ export async function pullAllData(userId: string): Promise<void> {
 
 /** Full sync: replay queue → pull fresh data */
 export async function fullSync(userId: string): Promise<void> {
+  // Dev preview uses made-up local data and must never touch (or clear) anything, so it never syncs.
+  if (PREVIEW) return
   if (syncing) return
   const now = Date.now()
   if (now - lastSyncAttempt < SYNC_COOLDOWN) return

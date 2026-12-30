@@ -1,18 +1,9 @@
-// Text with FinBoom's type rules (the website's DESIGN.md section 3): Geist for everything, and every
-// numeral in Geist Mono with tabular figures. A string that is just a number or an amount (`₹1,23,456`,
-// `-8.7%`, `₹1.4L`, `32`) is set in mono automatically; pass `mono` to force it (for mixed text such as a
-// date) or `mono={false}` to opt out. Weight comes from the style's fontWeight, mapped to the loaded face.
+// Text in FinBoom's faces: Geist by default, Geist Mono with `mono`. As on the website, mono is for the
+// ledger figures (net worth, totals, receivables) and their small caps labels; amounts in cards and rows
+// are Geist. Weight comes from the style's fontWeight, mapped to the loaded face.
 
-import type { ReactNode } from "react"
 import { Text as RNText, StyleSheet, type TextProps } from "react-native"
 import { FONT } from "@/theme"
-
-const NUMERIC = /^\s*[−+\-–]?\s*[₹$€£]?\s?[\d,]+(\.\d+)?\s?(Cr|L|K)?\s?%?\s*$/
-
-export function isNumericText(children: ReactNode): boolean {
-  if (typeof children === "number") return true
-  return typeof children === "string" && children.length > 0 && NUMERIC.test(children)
-}
 
 function sans(weight: string): string {
   switch (weight) {
@@ -38,20 +29,19 @@ function monoFace(weight: string): string {
   }
 }
 
-export function Text({ style, mono, children, ...rest }: TextProps & { mono?: boolean }) {
+export function Text({ style, mono = false, children, ...rest }: TextProps & { mono?: boolean }) {
   const flat = StyleSheet.flatten(style) ?? {}
   const weight = String(flat.fontWeight ?? "400")
-  const useMono = mono ?? isNumericText(children)
   return (
     <RNText
       {...rest}
       style={[
         style,
         {
-          fontFamily: useMono ? monoFace(weight) : sans(weight),
+          fontFamily: mono ? monoFace(weight) : sans(weight),
           // The face carries the weight; leaving fontWeight set makes Android fake-bold it again.
           fontWeight: "normal",
-          ...(useMono ? { fontVariant: ["tabular-nums" as const] } : null),
+          ...(mono ? { fontVariant: ["tabular-nums" as const] } : null),
         },
       ]}
     >

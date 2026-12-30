@@ -1,27 +1,29 @@
-// Assets list with full CRUD: tap a row to edit, FAB to add. Live data + totals
-// come from the offline store.
+// Assets, laid out like the website's page: heading with import and +, three summary cards, search, class
+// chips (any combination), sort, then one card per holding.
 
 import { useState } from "react"
-import { View, StyleSheet, RefreshControl } from "react-native"
-import { Text } from "@/components/ui/text"
-import { Pressable } from "@/components/ui/pressable"
-import { Wallet, Upload } from "lucide-react-native"
-import { Screen } from "@/components/screen"
-import { GlassCard } from "@/components/ui/glass-card"
-import { EmptyState } from "@/components/ui/empty-state"
-import { Fab } from "@/components/ui/fab"
+import { Alert, RefreshControl, ScrollView, StyleSheet, TextInput, View } from "react-native"
+import { ArrowDown, ArrowUp, Plus, Search, Upload, Wallet } from "lucide-react-native"
+import { CategoryIcon } from "@/components/category-icon"
+import { HeadingButton, Screen } from "@/components/screen"
 import { AssetForm } from "@/components/forms/asset-form"
 import { ImportSheet } from "@/components/import/import-sheet"
-import { useTheme } from "@/theme"
+import { EmptyState } from "@/components/ui/empty-state"
+import { ItemCard, StatCard, StatRow } from "@/components/ui/item-card"
+import { Pressable } from "@/components/ui/pressable"
+import { Select } from "@/components/ui/select"
+import { Text } from "@/components/ui/text"
+import { FONT, RADIUS, useTheme } from "@/theme"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { useOfflineQuery } from "@/hooks/use-offline-query"
+import { useDeleteMutation } from "@/hooks/use-offline-mutation"
 import { useOffline } from "@/providers/offline-provider"
 import { useCurrency } from "@/hooks/use-currency"
 import { ASSET_CLASSES } from "@/lib/constants"
+import { countByClass, matchesClasses, toggleClass } from "@/lib/finance/asset-filter"
+import { ASSET_SORT_OPTIONS, defaultSortDir, returnsPct, sortAssets, type AssetSortKey, type SortDir } from "@/lib/finance/sort-assets"
 import type { Asset } from "@/lib/types"
-
-const CLASS_LABEL = Object.fromEntries(ASSET_CLASSES.map((c) => [c.id, c.label]))
 
 export default function AssetsScreen() {
   const t = useTheme()
@@ -33,100 +35,140 @@ export default function AssetsScreen() {
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Asset | null>(null)
   const [importOpen, setImportOpen] = useState(false)
+  const [query, setQuery] = useState("")
+  const del = useDeleteMutation("assets", { successMessage: "Asset deleted" })
+  const [classes, setClasses] = useState<string[]>([])
+  const [sortKey, setSortKey] = useState<AssetSortKey>("value")
+  const [sortDir, setSortDir] = useState<SortDir>("desc")
 
-  const filters = activeProfile
-    ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }]
-    : undefined
+  const filters = activeProfile ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }] : undefined
+  const { data: assets = [] } = useOfflineQuery<Asset>("assets", user?.id, { filters, enabled: !!activeProfile })
 
-  const { data: assets = [] } = useOfflineQuery<Asset>("assets", user?.id, {
-    filters,
-    enabled: !!activeProfile,
-    order: { column: "current_value", ascending: false },
-  })
+  const counts = countByClass(assets)
+  const held = ASSET_CLASSES.filter((c) => counts[c.id])
+  const shown = sortAssets(assets.filter((a) => matchesClasses(classes, a.asset_class) && a.name.toLowerCase().includes(query.trim().toLowerCase())), sortKey, sortDir)
 
-  const total = assets.reduce((sum, a) => sum + (Number(a.current_value) || 0), 0)
+  const totalValue = shown.reduce((s, a) => s + (Number(a.current_value) || 0), 0)
+  const invested = shown.reduce((s, a) => s + (Number(a.invested_value) || 0), 0)
+  const gainPct = invested > 0 ? ((totalValue - invested) / invested) * 100 : 0
 
-  const openAdd = () => {
-    setEditing(null)
-    setFormOpen(true)
-  }
-  const openEdit = (a: Asset) => {
-    setEditing(a)
-    setFormOpen(true)
-  }
+  const confirmDelete = (a: Asset) =>
+    Alert.alert("Delete this asset?", a.name, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => del.mutate(a.id) },
+    ])
 
   return (
     <>
       <Screen
         title="Assets"
-        refreshControl={
-          <RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />
+        subtitle={`${assets.length} investment${assets.length === 1 ? "" : "s"} tracked`}
+        right={
+          <>
+            <HeadingButton Icon={Upload} label="Import holdings" onPress={() => setImportOpen(true)} />
+            <HeadingButton Icon={Plus} label="Add asset" primary onPress={() => { setEditing(null); setFormOpen(true) }} />
+          </>
         }
+        refreshControl={<RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />}
       >
-        <GlassCard elevated>
-          <View style={styles.totalHeader}>
-            <Text style={[styles.totalLabel, { color: t.inkMuted }]}>Total Assets</Text>
-            <Pressable
-              onPress={() => setImportOpen(true)}
-              style={[styles.importPill, { backgroundColor: t.glass, borderColor: t.border }]}
-              hitSlop={6}
-            >
-              <Upload size={14} color={t.ink} />
-              <Text style={[styles.importText, { color: t.ink }]}>Import</Text>
-            </Pressable>
+        <StatRow>
+          <StatCard label="Total value" value={formatCompact(totalValue)} />
+          <StatCard label="Invested" value={formatCompact(invested)} />
+          <StatCard label="Gain/Loss" value={`${gainPct >= 0 ? "+" : "−"}${Math.abs(gainPct).toFixed(1)}%`} />
+        </StatRow>
+
+        {assets.length > 0 && (
+          <View style={styles.filters}>
+            <View style={[styles.search, { backgroundColor: t.sunken }]}>
+              <Search size={16} color={t.inkFaint} />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search assets..."
+                placeholderTextColor={t.inkFaint}
+                style={[styles.searchInput, { color: t.ink }]}
+                returnKeyType="search"
+              />
+            </View>
+            {held.length > 1 && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.bleed} contentContainerStyle={styles.chips}>
+                {[{ id: "", label: "All", n: assets.length }, ...held.map((c) => ({ id: c.id as string, label: c.label as string, n: counts[c.id] }))].map((c) => {
+                  const active = c.id ? classes.includes(c.id) : classes.length === 0
+                  return (
+                    <Pressable
+                      key={c.id || "all"}
+                      onPress={() => setClasses((prev) => (c.id ? toggleClass(prev, c.id) : []))}
+                      style={[styles.chip, { backgroundColor: active ? t.ink : t.sunken }]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.chipText, { color: active ? t.canvas : t.inkMuted }]}>{c.label} {c.n}</Text>
+                    </Pressable>
+                  )
+                })}
+              </ScrollView>
+            )}
+            <View style={styles.sortRow}>
+              <Select
+                title="Sort by"
+                value={sortKey}
+                options={ASSET_SORT_OPTIONS}
+                onChange={(v) => { const k = v as AssetSortKey; setSortKey(k); setSortDir(defaultSortDir(k)) }}
+                style={styles.flex}
+              />
+              <Pressable
+                onPress={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+                style={[styles.dir, { backgroundColor: t.sunken }]}
+                accessibilityRole="button"
+                accessibilityLabel={sortDir === "asc" ? "Ascending. Switch to descending" : "Descending. Switch to ascending"}
+              >
+                {sortDir === "asc" ? <ArrowUp size={17} color={t.ink} /> : <ArrowDown size={17} color={t.ink} />}
+              </Pressable>
+            </View>
           </View>
-          <Text style={[styles.totalValue, { color: t.ink }]}>{formatCompact(total)}</Text>
-        </GlassCard>
+        )}
 
         {assets.length === 0 ? (
-          <EmptyState icon={Wallet} title="No assets yet" subtitle="Add your investments, property, and savings to track them here." />
+          <EmptyState icon={Wallet} title="No assets yet" subtitle="Add your first investment to get started" />
+        ) : shown.length === 0 ? (
+          <EmptyState icon={Search} title="No matches" subtitle="No holdings match this search and filter." />
         ) : (
-          assets.map((a) => (
-            <Pressable key={a.id} onPress={() => openEdit(a)}>
-              <GlassCard padding={16}>
-                <View style={styles.row}>
-                  <View style={styles.rowLeft}>
-                    <Text style={[styles.name, { color: t.ink }]} numberOfLines={1}>{a.name}</Text>
-                    <Text style={[styles.meta, { color: t.inkMuted }]}>{CLASS_LABEL[a.asset_class] ?? a.asset_class}</Text>
-                  </View>
-                  <Text style={[styles.value, { color: t.ink }]}>{formatCompact(Number(a.current_value) || 0)}</Text>
-                </View>
-              </GlassCard>
-            </Pressable>
-          ))
+          <View style={styles.list}>
+            {shown.map((a) => {
+              const cls = ASSET_CLASSES.find((c) => c.id === a.asset_class)
+              const pct = returnsPct(a) ?? 0
+              return (
+                <ItemCard
+                  key={a.id}
+                  icon={<CategoryIcon name={cls?.icon} color={t.ink} />}
+                  title={a.name}
+                  details={[{ text: cls?.label ?? a.asset_class }]}
+                  value={formatCompact(Number(a.current_value) || 0)}
+                  subValue={`${pct >= 0 ? "+" : "−"}${Math.abs(pct).toFixed(1)}%`}
+                  onEdit={() => { setEditing(a); setFormOpen(true) }}
+                  onDelete={() => confirmDelete(a)}
+                />
+              )
+            })}
+          </View>
         )}
       </Screen>
-      <Fab onPress={openAdd} />
-      {formOpen && (
-        <AssetForm
-          key={editing?.id ?? "new"}
-          visible={formOpen}
-          editing={editing}
-          onClose={() => setFormOpen(false)}
-        />
-      )}
+      {formOpen && <AssetForm key={editing?.id ?? "new"} visible={formOpen} editing={editing} onClose={() => setFormOpen(false)} />}
       {importOpen && <ImportSheet visible={importOpen} onClose={() => setImportOpen(false)} />}
     </>
   )
 }
 
 const styles = StyleSheet.create({
-  totalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  totalLabel: { fontSize: 13, fontWeight: "500" },
-  importPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 5,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  importText: { fontSize: 12, fontWeight: "600" },
-  totalValue: { fontSize: 28, fontWeight: "800", letterSpacing: -0.6, marginTop: 2 },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  rowLeft: { flex: 1, gap: 2 },
-  name: { fontSize: 15, fontWeight: "600" },
-  meta: { fontSize: 12 },
-  value: { fontSize: 15, fontWeight: "700" },
+  filters: { gap: 8 },
+  search: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46, paddingHorizontal: 14, borderRadius: RADIUS.control },
+  searchInput: { flex: 1, fontSize: 14, fontFamily: FONT.regular, paddingVertical: 0 },
+  bleed: { marginHorizontal: -16 },
+  chips: { gap: 8, paddingHorizontal: 16 },
+  chip: { minHeight: 40, paddingHorizontal: 14, borderRadius: RADIUS.pill, justifyContent: "center" },
+  chipText: { fontSize: 13, fontWeight: "500" },
+  sortRow: { flexDirection: "row", gap: 8 },
+  flex: { flex: 1 },
+  dir: { width: 46, height: 46, borderRadius: RADIUS.control, alignItems: "center", justifyContent: "center" },
+  list: { gap: 8 },
 })

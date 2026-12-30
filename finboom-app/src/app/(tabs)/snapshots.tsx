@@ -6,11 +6,10 @@ import { View, StyleSheet, RefreshControl, Alert } from "react-native"
 import { Text } from "@/components/ui/text"
 import { Pressable } from "@/components/ui/pressable"
 import { useRouter } from "expo-router"
-import { Camera } from "lucide-react-native"
-import { Screen } from "@/components/screen"
+import { Plus, Camera } from "lucide-react-native"
+import { HeadingButton, Screen } from "@/components/screen"
 import { GlassCard } from "@/components/ui/glass-card"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Fab } from "@/components/ui/fab"
 import { useTheme } from "@/theme"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
@@ -19,9 +18,11 @@ import { useDeleteMutation } from "@/hooks/use-offline-mutation"
 import { useOffline } from "@/providers/offline-provider"
 import { useCurrency } from "@/hooks/use-currency"
 import { useToast } from "@/components/toast"
-import { insertRow, updateRow } from "@/lib/offline"
+import { fetchTable, insertRow, updateRow } from "@/lib/offline"
 import { useQueryClient } from "@tanstack/react-query"
-import type { Snapshot, Asset, Liability } from "@/lib/types"
+import { computeNetWorth, NET_WORTH_SNAPSHOT_META } from "@/lib/finance/net-worth"
+import { buildSnapshotBreakdown } from "@/lib/finance/monthly-cashflow"
+import type { Account, Asset, Liability, Sip, SipPayment, Snapshot, Transaction } from "@/lib/types"
 
 export default function SnapshotsScreen() {
   const t = useTheme()
@@ -44,36 +45,45 @@ export default function SnapshotsScreen() {
     enabled: !!activeProfile,
     order: { column: "snapshot_date", ascending: false },
   })
-  const { data: assets = [] } = useOfflineQuery<Asset>("assets", user?.id, { filters, enabled: !!activeProfile })
-  const { data: liabilities = [] } = useOfflineQuery<Liability>("liabilities", user?.id, { filters, enabled: !!activeProfile })
 
   const takeSnapshot = async () => {
     if (!user || !activeProfile || taking) return
     setTaking(true)
     try {
-      const totalAssets = assets.reduce((s, a) => s + (Number(a.current_value) || 0), 0)
-      const totalLiabilities = liabilities.reduce((s, l) => s + (Number(l.outstanding_amount) || 0), 0)
-      const breakdown: Record<string, number> = {}
-      for (const a of assets) {
-        breakdown[a.asset_class] = (breakdown[a.asset_class] || 0) + (Number(a.current_value) || 0)
+      // Read fresh, complete rows: a query still loading would look like zero and save a wrong net worth.
+      const mine = <T extends { profile_id?: string | null }>(rows: T[]) => rows.filter((r) => r.profile_id === activeProfile.id)
+      const [assets, liabilities, accounts, transactions, sips, sipPayments] = await Promise.all([
+        fetchTable<Asset>("assets", user.id).then(mine),
+        fetchTable<Liability>("liabilities", user.id).then(mine),
+        fetchTable<Account>("accounts", user.id).then(mine),
+        fetchTable<Transaction>("transactions", user.id).then(mine),
+        fetchTable<Sip>("sips", user.id).then(mine),
+        fetchTable<SipPayment>("sip_payments", user.id),
+      ])
+      // The same formula and extra fields as the website: both apps share this history.
+      const wealth = computeNetWorth({ assets, liabilities, accounts, transactions })
+      const breakdown = {
+        ...buildSnapshotBreakdown(assets, transactions, sips, new Date(), sipPayments),
+        [NET_WORTH_SNAPSHOT_META.cashAndBank]: wealth.cashAndBank,
+        [NET_WORTH_SNAPSHOT_META.cardDues]: wealth.cardDues,
       }
       const now = new Date()
       const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
       const payload = {
-        total_assets: totalAssets,
-        total_liabilities: totalLiabilities,
-        net_worth: totalAssets - totalLiabilities,
+        total_assets: wealth.totalAssets,
+        total_liabilities: wealth.totalLiabilities,
+        net_worth: wealth.netWorth,
         asset_breakdown: breakdown,
         currency: "INR",
         snapshot_date: todayStr,
       }
       const existingToday = snapshots.find((s) => s.snapshot_date === todayStr)
       if (existingToday) {
-        await updateRow("snapshots", existingToday.id, payload)
-        toast.success("Today's snapshot updated")
+        const { error } = await updateRow("snapshots", existingToday.id, payload)
+        if (!error) toast.success("Today's snapshot updated")
       } else {
-        await insertRow("snapshots", { user_id: user.id, profile_id: activeProfile.id, ...payload })
-        toast.success("Snapshot captured")
+        const { error } = await insertRow("snapshots", { user_id: user.id, profile_id: activeProfile.id, ...payload })
+        if (!error) toast.success("Snapshot captured")
       }
       qc.invalidateQueries({ queryKey: ["snapshots"] })
     } finally {
@@ -93,6 +103,8 @@ export default function SnapshotsScreen() {
       <Screen
         title="Snapshots"
         onBack={() => router.back()}
+        subtitle="Your net worth over time"
+        right={<HeadingButton Icon={Plus} label="Take snapshot" primary onPress={takeSnapshot} />}
         refreshControl={
           <RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />
         }
@@ -105,7 +117,7 @@ export default function SnapshotsScreen() {
               <GlassCard padding={16}>
                 <View style={styles.row}>
                   <View style={styles.rowLeft}>
-                    <Text style={[styles.name, { color: t.ink }]}>{s.snapshot_date}</Text>
+                    <Text style={[styles.name, { color: t.ink }]}>{new Date(`${s.snapshot_date}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</Text>
                     <Text style={[styles.meta, { color: t.inkMuted }]}>
                       A {formatCompact(s.total_assets)} · L {formatCompact(s.total_liabilities)}
                     </Text>
@@ -120,7 +132,6 @@ export default function SnapshotsScreen() {
           <Text style={[styles.hint, { color: t.inkFaint }]}>Long-press a snapshot to delete it.</Text>
         )}
       </Screen>
-      <Fab onPress={takeSnapshot} />
     </>
   )
 }

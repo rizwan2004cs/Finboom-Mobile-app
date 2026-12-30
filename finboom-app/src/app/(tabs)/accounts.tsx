@@ -8,17 +8,16 @@ import { Text } from "@/components/ui/text"
 import { Pressable } from "@/components/ui/pressable"
 import { useQueryClient } from "@tanstack/react-query"
 import AsyncStorage from "@react-native-async-storage/async-storage"
-import { ArrowLeftRight, CreditCard, Landmark, Pencil, SlidersHorizontal, Trash2, type LucideIcon } from "lucide-react-native"
-import { Screen } from "@/components/screen"
-import { GlassCard } from "@/components/ui/glass-card"
+import { ArrowLeftRight, Banknote, CreditCard, Landmark, Pencil, Plus, SlidersHorizontal, Trash2, type LucideIcon } from "lucide-react-native"
+import { HeadingButton, Screen } from "@/components/screen"
+import { ItemCard } from "@/components/ui/item-card"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Fab } from "@/components/ui/fab"
 import { Sheet } from "@/components/ui/sheet"
 import { AccountForm } from "@/components/forms/account-form"
 import { AdjustBalanceForm } from "@/components/forms/adjust-balance-form"
 import { TransferForm } from "@/components/forms/transfer-form"
 import { useToast } from "@/components/toast"
-import { useTheme } from "@/theme"
+import { RADIUS, useTheme } from "@/theme"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { useOfflineQuery } from "@/hooks/use-offline-query"
@@ -30,9 +29,6 @@ import {
   accountBalance, cardOutstanding, cashAndBankAccounts, formatLedgerBalance, isCreditCard, summarizeCards,
 } from "@/lib/finance/accounts"
 import type { Account, Transaction } from "@/lib/types"
-
-const dueText = (days: number | null) =>
-  days === null ? "" : days === 0 ? "due today" : days > 0 ? `due in ${days}d` : `${-days}d overdue`
 
 type Modal =
   | { kind: "add" }
@@ -103,22 +99,6 @@ export default function AccountsScreen() {
     )
   }
 
-  const row = (a: Account, balance: number, meta: string, valueColor: string, onPress: () => void) => (
-    <Pressable key={a.id} onPress={onPress}>
-      <GlassCard padding={16}>
-        <View style={styles.row}>
-          <View style={styles.rowLeft}>
-            <Text style={[styles.name, { color: t.ink }]} numberOfLines={1}>{a.name}</Text>
-            <Text style={[styles.meta, { color: t.inkMuted }]}>{meta}</Text>
-          </View>
-          <Text style={[styles.value, { color: valueColor }]}>
-            {formatLedgerBalance(isCreditCard(a), balance, formatCompact)}
-          </Text>
-        </View>
-      </GlassCard>
-    </Pressable>
-  )
-
   const actionRows = (a: Account): { label: string; Icon: LucideIcon; onPress: () => void; danger?: boolean }[] => {
     const card = isCreditCard(a)
     const balance = accountBalance(a, transactions)
@@ -132,56 +112,67 @@ export default function AccountsScreen() {
     ]
   }
 
+  const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
+
   return (
     <>
       <Screen
-        title="Cash & Bank"
-        refreshControl={
-          <RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />
+        title="Cash, Bank & Cards"
+        subtitle={accounts.length === 0
+          ? "Track where your money actually sits"
+          : `${formatCompact(cashBankTotal)} in ${cashBank.length} account${cashBank.length === 1 ? "" : "s"}${totalOutstanding > 0 ? ` · ${formatCompact(totalOutstanding)} card dues` : ""}`}
+        right={
+          <>
+            {accounts.length >= 2 && <HeadingButton Icon={ArrowLeftRight} label="Transfer money" onPress={() => setModal({ kind: "transfer" })} />}
+            <HeadingButton Icon={Plus} label="Add account" primary onPress={() => setModal({ kind: "add" })} />
+          </>
         }
+        refreshControl={<RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />}
       >
         {accounts.length === 0 ? (
-          <EmptyState
-            icon={Landmark}
-            title="No accounts yet"
-            subtitle="Add your cash, bank accounts and credit cards to track balances and card dues."
-          />
+          <EmptyState icon={Landmark} title="No accounts yet" subtitle="Add your cash, bank accounts and credit cards, then tag transactions to keep every balance matching reality." />
         ) : (
-          <>
-            <GlassCard elevated>
-              <Text style={[styles.label, { color: t.inkMuted }]}>Cash &amp; bank</Text>
-              <Text style={[styles.total, { color: t.ink }]}>{formatCompact(cashBankTotal)}</Text>
-            </GlassCard>
-
-            {cashBank.map((a) => {
-              const balance = accountBalance(a, transactions)
-              return row(a, balance, a.type === "cash" ? "Cash" : "Bank", balance < 0 ? t.negative : t.ink, () => setActions(a))
-            })}
-
-            {cards.length > 0 && (
-              <>
-                <GlassCard elevated>
-                  <Text style={[styles.label, { color: t.inkMuted }]}>Credit card dues</Text>
-                  <Text style={[styles.total, { color: t.negative }]}>{formatCompact(totalOutstanding)}</Text>
-                </GlassCard>
-                {cards.map((c) =>
-                  row(
-                    c.account,
-                    c.balance,
-                    [
-                      c.available !== null ? `${formatCompact(c.available)} available` : null,
-                      c.outstanding > 0 ? dueText(c.daysToDue) : null,
-                    ].filter(Boolean).join(" · ") || "Credit card",
-                    c.outstanding > 0 ? t.negative : t.ink,
-                    () => setActions(c.account),
-                  ),
-                )}
-              </>
-            )}
-          </>
+          accounts.map((a) => {
+            const balance = accountBalance(a, transactions)
+            const card = cards.find((c) => c.account.id === a.id)
+            const soon = card && card.outstanding > 0 && card.daysToDue !== null && card.daysToDue <= 3
+            const Icon = card ? CreditCard : a.type === "cash" ? Banknote : Landmark
+            return (
+              <Pressable key={a.id} onPress={() => setActions(a)} pressScale={0.99} accessibilityRole="button" accessibilityLabel={`${a.name}. Open actions`}>
+                <ItemCard
+                  icon={<Icon size={20} color={t.ink} strokeWidth={1.6} />}
+                  title={a.name}
+                  value={formatLedgerBalance(isCreditCard(a), balance, formatCompact)}
+                  valueColor={balance < 0 ? t.negative : t.ink}
+                  details={card
+                    ? [
+                        { text: "Credit card" },
+                        ...(card.available !== null ? [{ text: `${formatCompact(card.available)} credit left` }] : []),
+                      ]
+                    : [{ text: a.type === "cash" ? "Cash" : "Bank" }]}
+                >
+                  {card && card.outstanding > 0 && cashBank.length > 0 && (
+                    <View style={[styles.bill, { backgroundColor: t.sunken }]}>
+                      <Text style={[styles.billText, { color: soon ? t.negative : t.inkFaint }]} numberOfLines={1}>
+                        {card.dueDate ? `Bill due ${shortDate(card.dueDate)}${card.daysToDue === 0 ? " (today)" : ` (${card.daysToDue}d)`}` : "Outstanding"}
+                      </Text>
+                      <Pressable
+                        onPress={() => setModal({ kind: "transfer", toId: a.id, amountInr: card.outstanding })}
+                        hitSlop={8}
+                        style={[styles.pay, { backgroundColor: t.ink }]}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Pay ${a.name} bill`}
+                      >
+                        <Text style={[styles.payText, { color: t.canvas }]}>Pay bill</Text>
+                      </Pressable>
+                    </View>
+                  )}
+                </ItemCard>
+              </Pressable>
+            )
+          })
         )}
       </Screen>
-      <Fab onPress={() => setModal({ kind: "add" })} />
 
       <Sheet visible={!!actions} onClose={() => setActions(null)} title={actions?.name ?? ""}>
         {actions &&
@@ -219,13 +210,10 @@ export default function AccountsScreen() {
 }
 
 const styles = StyleSheet.create({
-  label: { fontSize: 13, fontWeight: "500" },
-  total: { fontSize: 28, fontWeight: "800", letterSpacing: -0.6, marginTop: 2 },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  rowLeft: { flex: 1, gap: 2 },
-  name: { fontSize: 15, fontWeight: "600" },
-  meta: { fontSize: 12 },
-  value: { fontSize: 15, fontWeight: "700" },
-  action: { flexDirection: "row", alignItems: "center", gap: 14, padding: 14, borderRadius: 14 },
+  bill: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginTop: 12, paddingLeft: 12, paddingRight: 6, paddingVertical: 6, borderRadius: RADIUS.control },
+  billText: { fontSize: 12, flexShrink: 1 },
+  pay: { minHeight: 34, paddingHorizontal: 14, borderRadius: 6, justifyContent: "center" },
+  payText: { fontSize: 12, fontWeight: "500" },
+  action: { flexDirection: "row", alignItems: "center", gap: 14, padding: 14, borderRadius: RADIUS.control },
   actionText: { fontSize: 16, fontWeight: "500" },
 })

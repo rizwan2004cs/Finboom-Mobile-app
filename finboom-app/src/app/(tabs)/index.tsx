@@ -1,72 +1,87 @@
-// Dashboard overview. Mirrors the website's /dashboard page section for section: net worth with the
-// change since last month, cash & bank, credit card bills, receivables, SIPs due, allocation,
-// spending this month and goals. All numbers come from lib/finance/dashboard.ts, which uses the same
-// helpers as the website, so the two always agree.
+// Dashboard. Same sections, order and layout as the website's /dashboard at phone width. All numbers come
+// from lib/finance/dashboard.ts, which uses the website's own helpers, so the two always agree.
 
 import { useState } from "react"
-import * as Haptics from "expo-haptics"
-import { View, StyleSheet, RefreshControl } from "react-native"
-import { Text } from "@/components/ui/text"
-import { Pressable } from "@/components/ui/pressable"
+import { RefreshControl, StyleSheet, View } from "react-native"
 import { useRouter } from "expo-router"
-import { Camera, ChevronRight, Plus, Receipt, type LucideIcon } from "lucide-react-native"
+import * as Haptics from "expo-haptics"
+import {
+  ArrowUpRight, Banknote, Camera, Clock, CreditCard, Download, HandCoins, Landmark, Plus, Receipt, Repeat,
+  Target, TrendingDown, TrendingUp, Wallet, type LucideIcon,
+} from "lucide-react-native"
 import { Screen } from "@/components/screen"
 import { GlassCard } from "@/components/ui/glass-card"
-import { Stat } from "@/components/ui/stat"
+import { Pressable } from "@/components/ui/pressable"
+import { Text } from "@/components/ui/text"
 import { DonutChart } from "@/components/charts/donut-chart"
 import { LineChart } from "@/components/charts/line-chart"
 import { AssetForm } from "@/components/forms/asset-form"
 import { TransactionForm } from "@/components/forms/transaction-form"
-import { useTheme } from "@/theme"
+import { ImportSheet } from "@/components/import/import-sheet"
+import { RADIUS, useTheme } from "@/theme"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { useOfflineQuery } from "@/hooks/use-offline-query"
 import { useOffline } from "@/providers/offline-provider"
 import { useCurrency } from "@/hooks/use-currency"
-import { computeMacroAllocation, MACRO_LABELS, type AssetLike, type MacroBucket } from "@/lib/finance/portfolio"
-import { CHART_SERIES } from "@/lib/chart-palette"
+import { CHART_SERIES, CHART_SERIES_DARK } from "@/lib/chart-palette"
+import { ASSET_CLASSES } from "@/lib/constants"
 import { buildDashboard } from "@/lib/finance/dashboard"
-import { formatLedgerBalance } from "@/lib/finance/accounts"
 import type {
   Account, Asset, Goal, Liability, PartyTransaction, Sip, SipPayment, Snapshot, Transaction,
 } from "@/lib/types"
 
-const MACRO_HEX: Record<MacroBucket, string> = {
-  equity: CHART_SERIES[0],
-  debt: CHART_SERIES[1],
-  gold: CHART_SERIES[2],
-  real_estate: CHART_SERIES[3],
-  cash: CHART_SERIES[5],
-  other: CHART_SERIES[7],
-}
-
-const dueText = (days: number | null) =>
-  days === null ? "" : days === 0 ? "due today" : days > 0 ? `due in ${days}d` : `${-days}d overdue`
-
-function SectionHeader({ title, onPress, link, strong }: { title: string; onPress?: () => void; link?: string; strong?: boolean }) {
+function CardHead({ title, Icon }: { title: string; Icon: LucideIcon }) {
   const t = useTheme()
   return (
-    <View style={styles.sectionHead}>
-      <Text style={strong ? [styles.sectionTitleStrong, { color: t.ink }] : [styles.sectionTitle, { color: t.inkMuted }]}>{title}</Text>
-      {onPress && (
-        <Pressable onPress={onPress} hitSlop={8} style={styles.linkRow}>
-          <Text style={[styles.link, { color: t.inkMuted }]}>{link ?? "View all"}</Text>
-          <ChevronRight size={14} color={t.inkMuted} />
-        </Pressable>
-      )}
+    <View style={styles.head}>
+      <Text style={[styles.cardTitle, { color: t.inkFaint }]}>{title}</Text>
+      <Icon size={20} color={t.ink} strokeWidth={1.7} />
     </View>
   )
 }
 
-function Line({ left, sub, right, rightColor }: { left: string; sub?: string; right: string; rightColor?: string }) {
+function ChartHead({ title, link, onPress }: { title: string; link: string; onPress: () => void }) {
+  const t = useTheme()
+  return (
+    <View style={styles.head}>
+      <Text style={[styles.chartTitle, { color: t.ink }]}>{title}</Text>
+      <Pressable onPress={onPress} hitSlop={14} style={styles.link} accessibilityRole="button">
+        <Text style={[styles.small, { color: t.inkFaint }]}>{link}</Text>
+        <ArrowUpRight size={12} color={t.inkFaint} />
+      </Pressable>
+    </View>
+  )
+}
+
+function AccountLine({ Icon, name, value }: { Icon: LucideIcon; name: string; value: string }) {
   const t = useTheme()
   return (
     <View style={styles.line}>
-      <View style={styles.lineLeft}>
-        <Text style={[styles.lineName, { color: t.ink }]} numberOfLines={1}>{left}</Text>
-        {sub ? <Text style={[styles.lineSub, { color: t.inkMuted }]} numberOfLines={1}>{sub}</Text> : null}
+      <Icon size={14} color={t.inkFaint} strokeWidth={1.5} />
+      <Text style={[styles.lineName, { color: t.inkFaint }]} numberOfLines={1}>{name}</Text>
+      <Text style={[styles.lineValue, { color: t.ink }]}>{value}</Text>
+    </View>
+  )
+}
+
+/** A donut with its legend beside it, the way both dashboard charts are laid out. */
+function DonutLegend({ rows, more }: { rows: { name: string; value: number; label: string; color: string }[]; more?: number }) {
+  const t = useTheme()
+  const listed = more ? rows.slice(0, 3) : rows
+  return (
+    <View style={styles.donutRow}>
+      <DonutChart data={rows.map((r) => ({ value: r.value, color: r.color }))} size={124} strokeWidth={26} />
+      <View style={styles.legend}>
+        {listed.map((r) => (
+          <View key={r.name} style={styles.legendRow}>
+            <View style={[styles.dot, { backgroundColor: r.color }]} />
+            <Text style={[styles.lineName, { color: t.inkFaint }]} numberOfLines={1}>{r.name}</Text>
+            <Text style={[styles.lineValue, { color: t.ink }]}>{r.label}</Text>
+          </View>
+        ))}
+        {more ? <Text style={[styles.small, { color: t.inkFaint }]}>+{more} more categories</Text> : null}
       </View>
-      <Text style={[styles.lineValue, { color: rightColor ?? t.ink }]}>{right}</Text>
     </View>
   )
 }
@@ -75,22 +90,19 @@ function QuickAction({ label, Icon, onPress }: { label: string; Icon: LucideIcon
   const t = useTheme()
   return (
     <Pressable
-      onPress={() => {
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
-        onPress()
-      }}
-      style={({ pressed }) => [styles.qa, { backgroundColor: t.glass, borderColor: t.border, opacity: pressed ? 0.7 : 1 }]}
+      onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}); onPress() }}
+      style={[styles.qa, { backgroundColor: t.surface, borderColor: t.border }]}
       accessibilityRole="button"
       accessibilityLabel={label}
     >
-      <Icon size={20} color={t.ink} strokeWidth={1.7} />
-      <Text style={[styles.qaLabel, { color: t.inkMuted }]} numberOfLines={1}>{label}</Text>
+      <Icon size={20} color={t.ink} strokeWidth={1.5} />
+      <Text style={[styles.small, { color: t.inkFaint, fontWeight: "500" }]}>{label}</Text>
     </Pressable>
   )
 }
 
 export default function DashboardScreen() {
-  const [sheet, setSheet] = useState<"expense" | "asset" | null>(null)
+  const [sheet, setSheet] = useState<"expense" | "asset" | "import" | null>(null)
   const t = useTheme()
   const router = useRouter()
   const { user } = useUser()
@@ -121,241 +133,211 @@ export default function DashboardScreen() {
 
   const d = buildDashboard({ assets, liabilities, accounts, transactions, snapshots, partyTransactions, goals, sips, sipPayments })
   const { wealth } = d
-  const macro = computeMacroAllocation(assets as unknown as AssetLike[])
-  const trend = snapshots.map((s) => Number(s.net_worth) || 0)
   const change = d.netWorthChangePct
+  const trend = snapshots.map((x) => Number(x.net_worth) || 0)
+  const series = t.scheme === "dark" ? CHART_SERIES_DARK : CHART_SERIES
+  const color = (i: number) => series[i % series.length]
 
-  const greeting = user?.firstName ? `Hi, ${user.firstName}` : "Dashboard"
-  const showReceivable = d.totalReceivable > 0 || d.receivableIn30 > 0
+  const allocation = ASSET_CLASSES
+    .map((c) => ({ name: c.label as string, value: assets.filter((a) => a.asset_class === c.id).reduce((x, a) => x + Number(a.current_value), 0) }))
+    .filter((c) => c.value > 0)
+    .sort((a, b) => b.value - a.value)
+    .map((c, i) => ({ ...c, color: color(i), label: `${Math.round((c.value / (wealth.investments || 1)) * 100)}%` }))
   const spend = d.spending
+  const spendRows = spend.top.map((c, i) => ({ ...c, color: color(i), label: formatCompact(c.value) }))
+  const { cards, nextDue, totalOutstanding } = d.cards
+  const shortDate = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
 
   return (
     <>
-    <Screen
-      title={greeting}
-      refreshControl={
-        <RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />
-      }
-    >
-      <Text style={[styles.subtitle, { color: t.inkMuted }]}>Here&apos;s your financial overview</Text>
-
-      <View style={styles.qaRow}>
-        <QuickAction label="Log expense" Icon={Receipt} onPress={() => setSheet("expense")} />
-        <QuickAction label="Add asset" Icon={Plus} onPress={() => setSheet("asset")} />
-        <QuickAction label="Snapshot" Icon={Camera} onPress={go("/snapshots")} />
-      </View>
-
-      <GlassCard padding={0}>
-        <View style={styles.netTop}>
-          <Text mono style={[styles.eyebrow, { color: t.inkFaint }]}>NET WORTH</Text>
-          <Text mono style={[styles.netValue, { color: t.ink }]} adjustsFontSizeToFit numberOfLines={1}>
-            {formatCompact(wealth.netWorth)}
-          </Text>
-          {change !== null && (
-            <Text mono style={[styles.change, { color: change >= 0 ? t.positive : t.negative }]}>
-              {change >= 0 ? "▲ +" : "▼ −"}{Math.abs(change).toFixed(1)}% from last month
-            </Text>
-          )}
-          {trend.length >= 2 && <LineChart data={trend} height={96} color={t.ink} />}
-        </View>
-        <View style={[styles.split, { borderTopColor: t.border }]}>
-          <View style={[styles.splitCell, { borderRightColor: t.border, borderRightWidth: 1 }]}>
-            <Text mono style={[styles.eyebrow, { color: t.inkFaint }]}>TOTAL ASSETS</Text>
-            <Text mono style={[styles.splitValue, { color: t.ink }]} adjustsFontSizeToFit numberOfLines={1}>
-              {formatCompact(wealth.totalAssets)}
-            </Text>
-            <Text style={[styles.splitSub, { color: t.inkFaint }]} numberOfLines={2}>
-              {formatCompact(wealth.investments)} in {d.investmentCount} investments · {formatCompact(wealth.cashAndBank)} cash &amp; bank
-            </Text>
-          </View>
-          <View style={styles.splitCell}>
-            <Text mono style={[styles.eyebrow, { color: t.inkFaint }]}>LIABILITIES</Text>
-            <Text mono style={[styles.splitValue, { color: t.ink }]} adjustsFontSizeToFit numberOfLines={1}>
-              {formatCompact(wealth.totalLiabilities)}
-            </Text>
-            <Text style={[styles.splitSub, { color: t.inkFaint }]} numberOfLines={2}>
-              {d.loanCount} active loans · {formatCompact(d.cardDuesShown)} card dues
-            </Text>
-          </View>
-        </View>
-      </GlassCard>
-
-      {d.cashAccounts.length > 0 && (
-        <Pressable onPress={go("/accounts")}>
-          <GlassCard>
-            <SectionHeader title="Cash & Bank" onPress={go("/accounts")} />
-            <Text style={[styles.bigValue, { color: t.ink }]}>{formatCompact(wealth.cashAndBank)}</Text>
-            {d.cashAccounts.slice(0, 3).map(({ account, balance }) => (
-              <Line
-                key={account.id}
-                left={account.name}
-                right={formatLedgerBalance(false, balance, formatCompact)}
-                rightColor={balance < 0 ? t.negative : t.ink}
-              />
-            ))}
-            {d.cashAccounts.length > 3 && (
-              <Text style={[styles.more, { color: t.inkMuted }]}>+{d.cashAccounts.length - 3} more</Text>
-            )}
-          </GlassCard>
-        </Pressable>
-      )}
-
-      {d.cards.cards.length > 0 && (
-        <Pressable onPress={go("/accounts")}>
-          <GlassCard>
-            <SectionHeader title="Credit Card Bills" onPress={go("/accounts")} />
-            <Text style={[styles.bigValue, { color: d.cards.totalOutstanding > 0 ? t.negative : t.ink }]}>
-              {formatCompact(d.cards.totalOutstanding)}
-            </Text>
-            {d.cards.nextDue && (
-              <Text style={[styles.more, { color: t.inkMuted }]}>
-                {d.cards.nextDue.account.name} {dueText(d.cards.nextDue.daysToDue)}
-              </Text>
-            )}
-            {d.cards.cards.map((c) => (
-              <Line
-                key={c.account.id}
-                left={c.account.name}
-                sub={c.outstanding > 0 ? dueText(c.daysToDue) : undefined}
-                right={c.outstanding > 0 ? formatCompact(c.outstanding) : "Paid"}
-                rightColor={c.outstanding > 0 ? t.negative : t.positive}
-              />
-            ))}
-          </GlassCard>
-        </Pressable>
-      )}
-
-      {showReceivable && (
-        <Pressable onPress={go("/parties")}>
-          <GlassCard>
-            <SectionHeader title="Receivable" onPress={go("/parties")} />
-            <View style={styles.statRow}>
-              <Stat label="Total receivable" value={formatCompact(d.totalReceivable)} tone="positive" />
-              <Stat label="Due in 30 days" value={formatCompact(d.receivableIn30)} />
-            </View>
-          </GlassCard>
-        </Pressable>
-      )}
-
-      {d.sipsDue.count > 0 && (
-        <Pressable onPress={go("/sips")}>
-          <GlassCard>
-            <SectionHeader title="SIPs due this month" onPress={go("/sips")} />
-            <Text style={[styles.bigValue, { color: t.ink }]}>{formatCompact(d.sipsDue.amount)}</Text>
-            <Text style={[styles.more, { color: t.inkMuted }]}>
-              {d.sipsDue.count} SIP{d.sipsDue.count > 1 ? "s" : ""} remaining · next on day {d.sipsDue.nextDay}
-            </Text>
-          </GlassCard>
-        </Pressable>
-      )}
-
-      <GlassCard>
-        <SectionHeader strong title="Asset Allocation" onPress={go("/assets")} link="Manage" />
-        {macro.length === 0 ? (
-          <Text style={[styles.empty, { color: t.inkFaint }]}>Add assets to see your allocation.</Text>
-        ) : (
-          <View style={styles.allocWrap}>
-            <DonutChart
-              data={macro.map((s) => ({ value: s.value, color: MACRO_HEX[s.bucket] }))}
-              size={150}
-              centerLabel={formatCompact(wealth.investments)}
-              centerSub="Investments"
-            />
-            <View style={styles.legend}>
-              {macro.map((slice) => (
-                <View key={slice.bucket} style={styles.legendRow}>
-                  <View style={[styles.dot, { backgroundColor: MACRO_HEX[slice.bucket] }]} />
-                  <Text style={[styles.legendLabel, { color: t.ink }]} numberOfLines={1}>
-                    {MACRO_LABELS[slice.bucket]}
-                  </Text>
-                  <Text style={[styles.legendPct, { color: t.inkMuted }]}>{slice.pct.toFixed(0)}%</Text>
-                </View>
-              ))}
-            </View>
-          </View>
-        )}
-      </GlassCard>
-
-      <GlassCard>
-        <SectionHeader strong title="Spending This Month" onPress={go("/transactions")} link="All transactions" />
-        {spend.total === 0 ? (
-          <Text style={[styles.empty, { color: t.inkFaint }]}>No spending logged yet this month.</Text>
-        ) : (
-          <>
-            <Text style={[styles.bigValue, { color: t.ink }]}>{formatCompact(spend.total)}</Text>
-            {spend.changePct !== null && (
-              <Text style={[styles.more, { color: spend.changePct <= 0 ? t.positive : t.negative }]}>
-                {spend.changePct <= 0 ? "▼" : "▲"} {Math.abs(Math.round(spend.changePct))}% vs last month
-              </Text>
-            )}
-            {spend.top.slice(0, 3).map((c) => (
-              <Line key={c.name} left={c.name} right={formatCompact(c.value)} />
-            ))}
-            {spend.top.length > 3 && (
-              <Text style={[styles.more, { color: t.inkMuted }]}>+{spend.top.length - 3} more categories</Text>
-            )}
-          </>
-        )}
-      </GlassCard>
-
-      {d.goals.length > 0 && (
-        <GlassCard>
-          <SectionHeader strong title="Goals Progress" onPress={go("/goals")} />
-          {d.goals.map(({ goal, progress }) => (
-            <View key={goal.id} style={styles.goal}>
-              <View style={styles.goalTop}>
-                <Text style={[styles.lineName, { color: t.ink }]} numberOfLines={1}>{goal.name}</Text>
-                <Text style={[styles.lineSub, { color: t.inkMuted }]}>{progress.toFixed(0)}%</Text>
+      <Screen
+        title="Dashboard"
+        hideHeading
+        refreshControl={<RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />}
+      >
+        <GlassCard padding={0}>
+          <View style={styles.panel}>
+            <Text mono style={[styles.label, { color: t.inkFaint }]}>NET WORTH</Text>
+            <Text mono style={[styles.netWorth, { color: t.ink }]} numberOfLines={1} adjustsFontSizeToFit>{formatCompact(wealth.netWorth)}</Text>
+            {change !== null && change !== 0 && (
+              <View style={styles.change}>
+                {change > 0 ? <TrendingUp size={14} color={t.positive} /> : <TrendingDown size={14} color={t.negative} />}
+                <Text mono style={[styles.changeText, { color: change > 0 ? t.positive : t.negative }]}>{change > 0 ? "+" : "−"}{Math.abs(change).toFixed(1)}%</Text>
+                <Text mono style={[styles.changeText, { color: t.inkFaint }]}>from last month</Text>
               </View>
-              <View style={[styles.track, { backgroundColor: t.glass }]}>
-                <View style={[styles.fill, { width: `${Math.min(100, progress)}%`, backgroundColor: t.ink }]} />
-              </View>
-            </View>
-          ))}
+            )}
+          </View>
+          <View style={[styles.panel, { borderTopWidth: 1, borderTopColor: t.border }]}>
+            <View style={styles.labelRow}><Wallet size={14} color={t.inkFaint} strokeWidth={1.7} /><Text mono style={[styles.label, { color: t.inkFaint }]}>TOTAL ASSETS</Text></View>
+            <Text mono style={[styles.total, { color: t.ink }]}>{formatCompact(wealth.totalAssets)}</Text>
+            <Text style={[styles.small, { color: t.inkFaint }]}>
+              {formatCompact(wealth.investments)} in {d.investmentCount} investment{d.investmentCount === 1 ? "" : "s"}
+              {wealth.cashAndBank !== 0 ? ` · ${formatCompact(wealth.cashAndBank)} cash & bank` : ""}
+            </Text>
+          </View>
+          <View style={[styles.panel, { borderTopWidth: 1, borderTopColor: t.border }]}>
+            <View style={styles.labelRow}><CreditCard size={14} color={t.inkFaint} strokeWidth={1.7} /><Text mono style={[styles.label, { color: t.inkFaint }]}>LIABILITIES</Text></View>
+            <Text mono style={[styles.total, { color: t.ink }]}>{formatCompact(wealth.totalLiabilities)}</Text>
+            <Text style={[styles.small, { color: t.inkFaint }]}>
+              {d.loanCount} active loan{d.loanCount === 1 ? "" : "s"}{d.cardDuesShown > 0 ? ` · ${formatCompact(d.cardDuesShown)} card dues` : ""}
+            </Text>
+          </View>
         </GlassCard>
-      )}
-    </Screen>
-    {sheet === "expense" && <TransactionForm visible onClose={() => setSheet(null)} />}
-    {sheet === "asset" && <AssetForm visible onClose={() => setSheet(null)} />}
+
+        {d.cashAccounts.length > 0 && (
+          <Pressable onPress={go("/accounts")} pressScale={0.99} accessibilityRole="button" accessibilityLabel="Cash and bank">
+            <GlassCard padding={20}>
+              <CardHead title="Cash & Bank" Icon={Landmark} />
+              <Text style={[styles.big, { color: t.ink }]}>{formatCompact(wealth.cashAndBank)}</Text>
+              {d.cashAccounts.slice(0, 3).map(({ account, balance }) => (
+                <AccountLine key={account.id} Icon={account.type === "cash" ? Banknote : Landmark} name={account.name} value={formatCompact(balance)} />
+              ))}
+              {d.cashAccounts.length > 3 && <Text style={[styles.small, { color: t.inkFaint }]}>+{d.cashAccounts.length - 3} more</Text>}
+            </GlassCard>
+          </Pressable>
+        )}
+
+        {cards.length > 0 && (
+          <Pressable onPress={go("/accounts")} pressScale={0.99} accessibilityRole="button" accessibilityLabel="Credit card bills">
+            <GlassCard padding={20}>
+              <CardHead title="Credit Card Bills" Icon={CreditCard} />
+              <Text style={[styles.big, { color: totalOutstanding > 0 ? t.negative : t.ink }]}>{totalOutstanding > 0 ? formatCompact(totalOutstanding) : "No dues"}</Text>
+              {nextDue?.dueDate && (
+                <Text style={[styles.due, { color: (nextDue.daysToDue ?? 99) <= 3 ? t.negative : t.inkFaint }]}>
+                  {nextDue.account.name} due {shortDate(nextDue.dueDate)}{nextDue.daysToDue === 0 ? " · today" : nextDue.daysToDue ? ` · in ${nextDue.daysToDue}d` : ""}
+                </Text>
+              )}
+              {cards.slice(0, 3).map((c) => (
+                <AccountLine key={c.account.id} Icon={CreditCard} name={c.account.name} value={c.outstanding > 0 ? formatCompact(c.outstanding) : "Paid"} />
+              ))}
+            </GlassCard>
+          </Pressable>
+        )}
+
+        {(d.totalReceivable > 0 || d.receivableIn30 > 0) && [
+          { label: "TOTAL RECEIVABLE", value: d.totalReceivable, sub: "from parties", Icon: HandCoins },
+          { label: "RECEIVABLE IN 30 DAYS", value: d.receivableIn30, sub: "upcoming dues", Icon: Clock },
+        ].map((r) => (
+          <Pressable key={r.label} onPress={go("/parties")} pressScale={0.99} accessibilityRole="button">
+            <GlassCard padding={20}>
+              <View style={styles.head}><Text mono style={[styles.label, { color: t.inkFaint }]}>{r.label}</Text><r.Icon size={16} color={t.inkFaint} strokeWidth={1.7} /></View>
+              <Text mono style={[styles.receivable, { color: t.ink }]}>{formatCompact(r.value)}</Text>
+              <Text style={[styles.small, { color: t.inkFaint }]}>{r.sub}</Text>
+            </GlassCard>
+          </Pressable>
+        ))}
+
+        {d.sipsDue.count > 0 && (
+          <Pressable onPress={go("/sips")} pressScale={0.99} accessibilityRole="button">
+            <GlassCard padding={20}>
+              <CardHead title="SIPs due this month" Icon={Repeat} />
+              <Text style={[styles.big, { color: t.ink }]}>{formatCompact(d.sipsDue.amount)}</Text>
+              <Text style={[styles.small, { color: t.inkFaint }]}>{d.sipsDue.count} SIP{d.sipsDue.count > 1 ? "s" : ""} remaining · next on day {d.sipsDue.nextDay}</Text>
+            </GlassCard>
+          </Pressable>
+        )}
+
+        {trend.length >= 2 && (
+          <GlassCard padding={20}>
+            <ChartHead title="Net Worth Trend" link="View all" onPress={go("/snapshots")} />
+            <LineChart data={trend} height={150} color={t.ink} />
+          </GlassCard>
+        )}
+
+        {allocation.length > 0 && (
+          <GlassCard padding={20}>
+            <ChartHead title="Asset Allocation" link="Manage" onPress={go("/assets")} />
+            <DonutLegend rows={allocation} />
+          </GlassCard>
+        )}
+
+        <GlassCard padding={20}>
+          <ChartHead title="Spending This Month" link="All transactions" onPress={go("/transactions")} />
+          {spend.total === 0 ? (
+            <Text style={[styles.small, { color: t.inkFaint }]}>No spending logged yet this month.</Text>
+          ) : (
+            <>
+              <View style={styles.spendRow}>
+                <Text style={[styles.spend, { color: t.ink }]}>{formatCompact(spend.total)}</Text>
+                {spend.changePct !== null && (
+                  <View style={styles.link}>
+                    {spend.changePct <= 0 ? <TrendingDown size={13} color={t.positive} /> : <TrendingUp size={13} color={t.negative} />}
+                    <Text style={[styles.small, { color: spend.changePct <= 0 ? t.positive : t.negative }]}>{spend.changePct > 0 ? "+" : "−"}{Math.abs(Math.round(spend.changePct))}% vs last month</Text>
+                  </View>
+                )}
+              </View>
+              <DonutLegend rows={spendRows} more={Math.max(0, spendRows.length - 3)} />
+            </>
+          )}
+        </GlassCard>
+
+        {d.goals.length > 0 && (
+          <GlassCard padding={20}>
+            <ChartHead title="Goals Progress" link="View all" onPress={go("/goals")} />
+            {d.goals.map(({ goal, progress }) => (
+              <View key={goal.id} style={styles.goal}>
+                <Target size={20} color={t.ink} strokeWidth={1.6} />
+                <View style={styles.goalBody}>
+                  <View style={styles.head0}>
+                    <Text style={[styles.goalName, { color: t.ink }]} numberOfLines={1}>{goal.name}</Text>
+                    <Text style={[styles.small, { color: t.inkFaint }]}>{progress.toFixed(0)}%</Text>
+                  </View>
+                  <View style={[styles.track, { backgroundColor: t.sunken }]}>
+                    <View style={[styles.fill, { width: `${Math.min(100, progress)}%`, backgroundColor: t.ink }]} />
+                  </View>
+                </View>
+              </View>
+            ))}
+          </GlassCard>
+        )}
+
+        <View style={styles.qaGrid}>
+          <QuickAction label="Add Asset" Icon={Plus} onPress={() => setSheet("asset")} />
+          <QuickAction label="Log Expense" Icon={Receipt} onPress={() => setSheet("expense")} />
+        </View>
+        <View style={styles.qaGrid}>
+          <QuickAction label="Take Snapshot" Icon={Camera} onPress={go("/snapshots")} />
+          <QuickAction label="Import Data" Icon={Download} onPress={() => setSheet("import")} />
+        </View>
+      </Screen>
+      {sheet === "expense" && <TransactionForm visible onClose={() => setSheet(null)} />}
+      {sheet === "asset" && <AssetForm visible onClose={() => setSheet(null)} />}
+      {sheet === "import" && <ImportSheet visible onClose={() => setSheet(null)} />}
     </>
   )
 }
 
 const styles = StyleSheet.create({
-  subtitle: { fontSize: 14, marginTop: -4 },
-  qaRow: { flexDirection: "row", gap: 10 },
-  qa: { flex: 1, alignItems: "center", gap: 6, paddingVertical: 12, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
-  qaLabel: { fontSize: 12, fontWeight: "500" },
-  netTop: { padding: 16, gap: 6 },
-  eyebrow: { fontSize: 11, letterSpacing: 0.9 },
-  netValue: { fontSize: 44, fontWeight: "400", letterSpacing: -1.2 },
-  split: { flexDirection: "row", borderTopWidth: 1 },
-  splitCell: { flex: 1, padding: 16, gap: 4 },
-  splitValue: { fontSize: 22, fontWeight: "400", letterSpacing: -0.4 },
-  splitSub: { fontSize: 12, lineHeight: 16 },
-  change: { fontSize: 12, fontWeight: "500", marginBottom: 6 },
-  statRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 16, gap: 16 },
-  sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
-  sectionTitle: { fontSize: 14, fontWeight: "500" },
-  sectionTitleStrong: { fontSize: 17, fontWeight: "600", letterSpacing: -0.2 },
-  linkRow: { flexDirection: "row", alignItems: "center", gap: 2 },
-  link: { fontSize: 12, fontWeight: "500" },
-  bigValue: { fontSize: 26, fontWeight: "600", letterSpacing: -0.5, marginBottom: 6 },
-  more: { fontSize: 12, marginTop: 4 },
-  line: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingVertical: 6 },
-  lineLeft: { flex: 1, gap: 1 },
-  lineName: { fontSize: 14, fontWeight: "600" },
-  lineSub: { fontSize: 12 },
-  lineValue: { fontSize: 14, fontWeight: "700" },
-  empty: { fontSize: 14 },
-  allocWrap: { alignItems: "center", gap: 16 },
-  legend: { alignSelf: "stretch", gap: 9 },
+  panel: { padding: 20, gap: 6 },
+  label: { fontSize: 11, letterSpacing: 0.9 },
+  labelRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  netWorth: { fontSize: 40, letterSpacing: -1 },
+  change: { flexDirection: "row", alignItems: "center", gap: 6 },
+  changeText: { fontSize: 13 },
+  total: { fontSize: 22 },
+  small: { fontSize: 12, lineHeight: 17 },
+  head: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  head0: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  cardTitle: { fontSize: 14, fontWeight: "500" },
+  chartTitle: { fontSize: 17, fontWeight: "600", letterSpacing: -0.2 },
+  link: { flexDirection: "row", alignItems: "center", gap: 4 },
+  big: { fontSize: 28, fontWeight: "600", letterSpacing: -0.5, marginTop: 8, marginBottom: 4 },
+  due: { fontSize: 12, fontWeight: "500", marginBottom: 4 },
+  line: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 3 },
+  lineName: { flex: 1, fontSize: 12 },
+  lineValue: { fontSize: 12, fontWeight: "500" },
+  receivable: { fontSize: 26, marginTop: 6, marginBottom: 2 },
+  donutRow: { flexDirection: "row", alignItems: "center", gap: 20, marginTop: 18 },
+  legend: { flex: 1, gap: 10 },
   legendRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  legendLabel: { fontSize: 14, fontWeight: "600", flex: 1 },
-  legendPct: { fontSize: 13, fontWeight: "600" },
-  goal: { marginBottom: 12 },
-  goalTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  track: { height: 6, borderRadius: 3, overflow: "hidden", marginTop: 6 },
-  fill: { height: 6, borderRadius: 3 },
+  dot: { width: 9, height: 9, borderRadius: 5 },
+  spendRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 12 },
+  spend: { fontSize: 24, fontWeight: "600", letterSpacing: -0.4 },
+  goal: { flexDirection: "row", alignItems: "center", gap: 12, marginTop: 14 },
+  goalBody: { flex: 1 },
+  goalName: { fontSize: 14, fontWeight: "500", flexShrink: 1 },
+  track: { height: 8, borderRadius: 4, overflow: "hidden", marginTop: 6 },
+  fill: { height: 8, borderRadius: 4 },
+  qaGrid: { flexDirection: "row", gap: 14 },
+  qa: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, minHeight: 104, borderWidth: 1, borderRadius: RADIUS.card },
 })

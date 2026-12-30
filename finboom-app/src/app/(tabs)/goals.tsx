@@ -6,11 +6,10 @@ import { View, StyleSheet, RefreshControl } from "react-native"
 import { Text } from "@/components/ui/text"
 import { Pressable } from "@/components/ui/pressable"
 import { useRouter } from "expo-router"
-import { Target } from "lucide-react-native"
-import { Screen } from "@/components/screen"
+import { Plus, Target } from "lucide-react-native"
+import { HeadingButton, Screen } from "@/components/screen"
 import { GlassCard } from "@/components/ui/glass-card"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Fab } from "@/components/ui/fab"
 import { GoalForm } from "@/components/forms/goal-form"
 import { useTheme } from "@/theme"
 import { useUser } from "@/hooks/use-auth"
@@ -59,6 +58,8 @@ export default function GoalsScreen() {
       <Screen
         title="Goals"
         onBack={() => router.back()}
+        subtitle="Track what you are saving for"
+        right={<HeadingButton Icon={Plus} label="Add goal" primary onPress={openAdd} />}
         refreshControl={
           <RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />
         }
@@ -78,7 +79,7 @@ export default function GoalsScreen() {
                   </View>
                   <View style={[styles.track, { backgroundColor: t.glass }]}>
                     <View
-                      style={[styles.fill, { width: `${Math.min(100, pct)}%`, backgroundColor: t.positive }]}
+                      style={[styles.fill, { width: `${Math.min(100, pct)}%`, backgroundColor: t.ink }]}
                     />
                   </View>
                   <Text style={[styles.meta, { color: t.inkMuted }]}>
@@ -90,7 +91,6 @@ export default function GoalsScreen() {
           })
         )}
       </Screen>
-      <Fab onPress={openAdd} />
       {formOpen && (
         <GoalForm
           key={editing?.id ?? "new"}

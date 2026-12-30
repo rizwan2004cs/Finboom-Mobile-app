@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage"
 import NetInfo from "@react-native-community/netinfo"
 import { useUser as useClerkUser, useAuth as useClerkAuth } from "@clerk/clerk-expo"
 import { isOnline } from "@/lib/offline/net"
+import { PREVIEW, PREVIEW_USER } from "@/dev/preview"
 
 const CACHED_USER_KEY = "finboom-cached-user"
 // If Clerk hasn't loaded after this long (flaky network, cold start), fall back
@@ -70,6 +71,8 @@ function useCachedFallback(isClerkLoaded: boolean): AuthUser | null {
 }
 
 export function useUser() {
+  if (PREVIEW) return { user: PREVIEW_USER as AuthUser, isLoaded: true, isSignedIn: true } // dev preview only
+  // eslint-disable-next-line react-hooks/rules-of-hooks
   const { user, isLoaded, isSignedIn } = useClerkUser()
   const fallbackUser = useCachedFallback(isLoaded)
 
@@ -100,6 +103,8 @@ export function useUser() {
 }
 
 export function useAuth() {
+  if (PREVIEW) return { isSignedIn: true, isLoaded: true, signOut: async () => {} } // dev preview only
+  // eslint-disable-next-line react-hooks/rules-of-hooks
   const { isSignedIn, isLoaded, signOut } = useClerkAuth()
   const fallbackUser = useCachedFallback(isLoaded)
   const offlineSignedIn = !isLoaded && fallbackUser !== null

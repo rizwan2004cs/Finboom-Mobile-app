@@ -5,11 +5,10 @@ import { View, StyleSheet, RefreshControl } from "react-native"
 import { Text } from "@/components/ui/text"
 import { Pressable } from "@/components/ui/pressable"
 import { useRouter } from "expo-router"
-import { Repeat } from "lucide-react-native"
-import { Screen } from "@/components/screen"
+import { Plus, Repeat } from "lucide-react-native"
+import { HeadingButton, Screen } from "@/components/screen"
 import { GlassCard } from "@/components/ui/glass-card"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Fab } from "@/components/ui/fab"
 import { SipForm } from "@/components/forms/sip-form"
 import { useTheme } from "@/theme"
 import { useUser } from "@/hooks/use-auth"
@@ -57,6 +56,8 @@ export default function SipsScreen() {
       <Screen
         title="SIPs"
         onBack={() => router.back()}
+        subtitle="Your monthly investments"
+        right={<HeadingButton Icon={Plus} label="Add SIP" primary onPress={openAdd} />}
         refreshControl={
           <RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />
         }
@@ -86,7 +87,6 @@ export default function SipsScreen() {
           ))
         )}
       </Screen>
-      <Fab onPress={openAdd} />
       {formOpen && (
         <SipForm
           key={editing?.id ?? "new"}

@@ -60,6 +60,17 @@ function getDB(): SQLite.SQLiteDatabase {
   return dbInstance
 }
 
+// SQLite allows one transaction at a time per connection, and withTransactionAsync does not queue: the
+// sync pulls several tables in parallel, so overlapping calls failed with "cannot start a transaction
+// within a transaction" and those tables were silently not saved. Run them strictly one after another.
+let txQueue: Promise<unknown> = Promise.resolve()
+function inTransaction(work: (db: SQLite.SQLiteDatabase) => Promise<void>): Promise<void> {
+  const db = getDB()
+  const run = txQueue.then(() => db.withTransactionAsync(() => work(db)))
+  txQueue = run.catch(() => {}) // one failure must not block the writes queued behind it
+  return run
+}
+
 /** Get all records from a store */
 export async function getAll<T>(store: StoreName): Promise<T[]> {
   const db = getDB()
@@ -92,8 +103,7 @@ export async function put<T>(store: StoreName, record: T): Promise<void> {
 /** Put multiple records (bulk upsert), clearing old data first.
  *  Use for FULL pulls only — it replaces the entire store. */
 export async function putAll<T>(store: StoreName, records: T[]): Promise<void> {
-  const db = getDB()
-  await db.withTransactionAsync(async () => {
+  await inTransaction(async (db) => {
     await db.runAsync("DELETE FROM records WHERE store = ?", [store])
     for (const record of records) {
       await db.runAsync(
@@ -107,8 +117,7 @@ export async function putAll<T>(store: StoreName, records: T[]): Promise<void> {
 /** Merge multiple records into a store WITHOUT clearing existing rows.
  *  Used for delta sync so unchanged rows are preserved. */
 export async function bulkPut<T>(store: StoreName, records: T[]): Promise<void> {
-  const db = getDB()
-  await db.withTransactionAsync(async () => {
+  await inTransaction(async (db) => {
     for (const record of records) {
       await db.runAsync(
         "INSERT OR REPLACE INTO records (store, key, json) VALUES (?, ?, ?)",

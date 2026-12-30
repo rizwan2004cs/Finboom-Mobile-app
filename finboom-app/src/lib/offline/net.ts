@@ -7,10 +7,12 @@
  * can call exactly like the web did.
  */
 import NetInfo from "@react-native-community/netinfo"
+import { PREVIEW } from "@/dev/preview"
 
 let online = true
 
 export function isOnline(): boolean {
+  if (PREVIEW) return false // dev preview reads only the seeded local data
   return online
 }
 

@@ -6,11 +6,10 @@ import { View, StyleSheet, RefreshControl } from "react-native"
 import { Text } from "@/components/ui/text"
 import { Pressable } from "@/components/ui/pressable"
 import { useRouter } from "expo-router"
-import { HandCoins } from "lucide-react-native"
-import { Screen } from "@/components/screen"
+import { Plus, HandCoins } from "lucide-react-native"
+import { HeadingButton, Screen } from "@/components/screen"
 import { GlassCard } from "@/components/ui/glass-card"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Fab } from "@/components/ui/fab"
 import { PartyTransactionForm } from "@/components/forms/party-transaction-form"
 import { useTheme } from "@/theme"
 import { useUser } from "@/hooks/use-auth"
@@ -52,6 +51,8 @@ export default function PartiesScreen() {
       <Screen
         title="Parties"
         onBack={() => router.back()}
+        subtitle="Money lent and borrowed"
+        right={<HeadingButton Icon={Plus} label="Add entry" primary onPress={() => openAdd(undefined)} />}
         refreshControl={
           <RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />
         }
@@ -72,7 +73,7 @@ export default function PartiesScreen() {
                         {net === 0 ? "Settled" : owesYou ? "Owes you" : "You owe"}
                       </Text>
                     </View>
-                    <Text style={[styles.value, { color: net === 0 ? t.inkMuted : owesYou ? t.positive : t.negative }]}>
+                    <Text style={[styles.value, { color: net === 0 ? t.inkMuted : t.ink }]}>
                       {formatCompact(Math.abs(net))}
                     </Text>
                   </View>
@@ -82,7 +83,6 @@ export default function PartiesScreen() {
           })
         )}
       </Screen>
-      <Fab onPress={() => openAdd(undefined)} />
       {formOpen && (
         <PartyTransactionForm
           key={preselected ?? "new"}

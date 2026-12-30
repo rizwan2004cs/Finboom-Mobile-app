@@ -6,6 +6,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { useUser } from "@/hooks/use-auth"
+import { PREVIEW, seedPreviewData } from "@/dev/preview"
 import {
   fullSync,
   onSyncStatus,
@@ -36,6 +37,11 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<SyncStatus>("idle")
   const [online, setOnline] = useState(isOnline())
   const [pendingCount, setPendingCount] = useState(0)
+  const [seeded, setSeeded] = useState(!PREVIEW)
+
+  useEffect(() => {
+    if (PREVIEW) seedPreviewData().finally(() => setSeeded(true))
+  }, [])
 
   const refreshPending = useCallback(() => {
     getPendingCount().then(setPendingCount).catch(() => {})
@@ -69,12 +75,14 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
 
   // Initial sync + connectivity listeners once the user is known.
   useEffect(() => {
-    if (!user?.id) return
+    if (!user?.id || PREVIEW) return
     refreshPending()
     const cleanup = setupConnectivityListeners(user.id)
     fullSync(user.id)
     return cleanup
   }, [user?.id, refreshPending])
+
+  if (!seeded) return null
 
   return (
     <OfflineContext.Provider value={{ status, online, pendingCount, triggerSync }}>

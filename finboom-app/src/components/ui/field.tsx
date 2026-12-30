@@ -55,29 +55,25 @@ export function TextField({
   )
 }
 
-export function Segmented<T extends string>({
-  options,
-  value,
-  onChange,
-}: {
+export function Segmented<T extends string>({ options, value, onChange }: {
   options: { value: T; label: string }[]
   value: T
   onChange: (v: T) => void
 }) {
   const t = useTheme()
   return (
-    <View style={[styles.segment, { backgroundColor: t.glass, borderColor: t.border }]}>
+    <View style={[styles.segment, { backgroundColor: t.sunken }]}>
       {options.map((opt) => {
         const active = opt.value === value
         return (
           <Pressable
             key={opt.value}
             onPress={() => onChange(opt.value)}
-            style={[styles.segmentItem, active && { backgroundColor: t.ink }]}
+            style={[styles.segmentItem, active && { backgroundColor: t.surface }]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: active }}
           >
-            <Text style={[styles.segmentText, { color: active ? t.canvas : t.inkMuted }]}>
-              {opt.label}
-            </Text>
+            <Text style={[styles.segmentText, { color: active ? t.ink : t.inkFaint }]}>{opt.label}</Text>
           </Pressable>
         )
       })}
@@ -177,7 +173,7 @@ const styles = StyleSheet.create({
   hint: { fontSize: 12 },
   input: {
     minHeight: 48,
-    borderRadius: 14,
+    borderRadius: RADIUS.control,
     borderWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 16,
     paddingVertical: 12,
@@ -187,13 +183,12 @@ const styles = StyleSheet.create({
   big: { fontSize: 26, fontWeight: "800", textAlign: "center" },
   segment: {
     flexDirection: "row",
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 4,
-    gap: 4,
+    borderRadius: RADIUS.control,
+    padding: 3,
+    gap: 3,
   },
-  segmentItem: { flex: 1, paddingVertical: 10, borderRadius: 10, alignItems: "center" },
-  segmentText: { fontSize: 14, fontWeight: "600" },
+  segmentItem: { flex: 1, minHeight: 40, borderRadius: 6, alignItems: "center", justifyContent: "center" },
+  segmentText: { fontSize: 13, fontWeight: "500" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   chip: {
     paddingHorizontal: 14,
