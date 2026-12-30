@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native"
+import { ActivityIndicator, StyleSheet, View } from "react-native"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { useAuth as useClerkAuth } from "@clerk/clerk-expo"
 import { useUser } from "@/hooks/use-auth"
@@ -58,9 +58,10 @@ export function LegacyClaimGate({ children }: { children: ReactNode }) {
 
   if (userId && doneFor !== userId) {
     return (
+      // Same blank canvas and single spinner as the launch splash, so startup reads as one loading
+      // state instead of two different ones in a row.
       <View style={[styles.wrap, { backgroundColor: t.canvas }]}>
         <ActivityIndicator color={t.ink} />
-        <Text style={[styles.text, { color: t.ink }]}>Setting up your account…</Text>
       </View>
     )
   }
@@ -68,6 +69,5 @@ export function LegacyClaimGate({ children }: { children: ReactNode }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12 },
-  text: { fontSize: 14 },
+  wrap: { flex: 1, alignItems: "center", justifyContent: "center" },
 })

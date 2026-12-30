@@ -99,7 +99,9 @@ export default function LoginScreen() {
     try {
       const { createdSessionId, setActive } = await startSSOFlow({
         strategy: "oauth_google",
-        redirectUrl: AuthSession.makeRedirectUri(),
+        // A fixed, app-specific return address: it must be on the Clerk allowlist (Native applications >
+        // Allowlist for mobile SSO redirect). Resolves to finboomapp://sso-callback.
+        redirectUrl: AuthSession.makeRedirectUri({ path: "sso-callback" }),
       })
       if (createdSessionId && setActive) {
         await setActive({ session: createdSessionId })
