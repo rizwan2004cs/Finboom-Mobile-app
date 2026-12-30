@@ -3,7 +3,7 @@
 
 import { useState } from "react"
 import { FormSheet } from "@/components/ui/form-sheet"
-import { Field, TextField, CheckRow } from "@/components/ui/field"
+import { DateInput, Field, TextField, CheckRow } from "@/components/ui/field"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { useCurrency } from "@/hooks/use-currency"
@@ -99,8 +99,8 @@ export function GoalForm({
       <Field label="Current Amount">
         <TextField value={current} onChangeText={setCurrent} placeholder="0" keyboardType="decimal-pad" />
       </Field>
-      <Field label="Target Date" hint="Format: YYYY-MM-DD">
-        <TextField value={targetDate} onChangeText={setTargetDate} placeholder="2031-06-01" />
+      <Field label="Target Date">
+        <DateInput value={targetDate} onChange={setTargetDate} />
       </Field>
       <Field label="Inflation Rate (%)">
         <TextField value={inflation} onChangeText={setInflation} placeholder="6" keyboardType="decimal-pad" />

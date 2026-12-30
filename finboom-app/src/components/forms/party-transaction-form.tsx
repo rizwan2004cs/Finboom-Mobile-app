@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { FormSheet } from "@/components/ui/form-sheet"
-import { Field, TextField, ChipGrid } from "@/components/ui/field"
+import { DateInput, Field, TextField, Dropdown } from "@/components/ui/field"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { useCurrency } from "@/hooks/use-currency"
@@ -193,16 +193,16 @@ export function PartyTransactionForm({
       error={error}
     >
       <Field label="Type">
-        <ChipGrid options={TYPE_OPTIONS} value={type} onChange={setType} />
+        <Dropdown options={TYPE_OPTIONS} value={type} onChange={setType} />
       </Field>
       {parties.length > 0 && (
         <Field label="Party">
-          <ChipGrid options={partyOptions} value={partyId} onChange={(id) => { setPartyId(id); setNewPartyName("") }} />
+          <Dropdown options={partyOptions} value={partyId} onChange={(id) => { setPartyId(id); setNewPartyName("") }} />
         </Field>
       )}
       {settleable.length > 0 && (
         <Field label="Settles which entry?">
-          <ChipGrid
+          <Dropdown
             options={[
               { id: "", label: "Automatic" },
               ...settleable.map((e) => ({ id: e.id, label: `${e.date} · ${symbol}${entryOutstanding(e, outstanding).toLocaleString("en-IN")} left` })),
@@ -214,7 +214,7 @@ export function PartyTransactionForm({
       )}
       {accounts.length > 0 && (
         <Field label={moneyOut ? "Paid from" : "Received in"}>
-          <ChipGrid
+          <Dropdown
             options={[
               { id: "", label: "Not tracked" },
               ...selectableAccounts(accounts, moneyOut ? "expense" : "income").map((x) => ({ id: x.id, label: isCreditCard(x) ? `${x.name} (card)` : x.name })),
@@ -230,12 +230,12 @@ export function PartyTransactionForm({
       <Field label={`Amount (${symbol})`}>
         <TextField value={amount} onChangeText={setAmount} placeholder="0" keyboardType="decimal-pad" big />
       </Field>
-      <Field label="Date" hint="Format: YYYY-MM-DD">
-        <TextField value={date} onChangeText={setDate} placeholder="2026-06-24" />
+      <Field label="Date">
+        <DateInput value={date} onChange={setDate} />
       </Field>
       {!isRepayment && (
-        <Field label="Reminder / Due Date (optional)" hint="Format: YYYY-MM-DD">
-          <TextField value={dueDate} onChangeText={setDueDate} placeholder="2026-07-24" />
+        <Field label="Reminder / Due Date (optional)">
+          <DateInput value={dueDate} onChange={setDueDate} optional />
         </Field>
       )}
       <Field label="Notes (optional)">

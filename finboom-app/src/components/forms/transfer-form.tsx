@@ -6,7 +6,7 @@ import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import * as Crypto from "expo-crypto"
 import { FormSheet } from "@/components/ui/form-sheet"
-import { Field, TextField, ChipGrid } from "@/components/ui/field"
+import { DateInput, Field, TextField, Dropdown } from "@/components/ui/field"
 import { useToast } from "@/components/toast"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
@@ -114,10 +114,10 @@ export function TransferForm({
       error={error}
     >
       <Field label="From">
-        <ChipGrid options={options} value={form.fromId} onChange={(id) => set({ fromId: id })} />
+        <Dropdown options={options} value={form.fromId} onChange={(id) => set({ fromId: id })} />
       </Field>
       <Field label="To">
-        <ChipGrid options={options} value={form.toId} onChange={(id) => set({ toId: id })} />
+        <Dropdown options={options} value={form.toId} onChange={(id) => set({ toId: id })} />
       </Field>
       <Field label={`Amount (${symbol})`}>
         <TextField
@@ -128,8 +128,8 @@ export function TransferForm({
           big
         />
       </Field>
-      <Field label="Date" hint="Format: YYYY-MM-DD">
-        <TextField value={form.date} onChangeText={(v) => set({ date: v })} placeholder="2026-12-30" />
+      <Field label="Date">
+        <DateInput value={form.date} onChange={(v) => set({ date: v })} />
       </Field>
       <Field label="Note (optional)">
         <TextField value={form.note} onChangeText={(v) => set({ note: v })} placeholder="e.g. Rent share" />

@@ -4,6 +4,7 @@
 
 import { useMemo, useState } from "react"
 import { View, StyleSheet } from "react-native"
+import { DateField } from "@/components/ui/date-field"
 import { Text } from "@/components/ui/text"
 import { Pressable } from "@/components/ui/pressable"
 import { GlassCard } from "@/components/ui/glass-card"
@@ -285,7 +286,7 @@ function XirrCalc() {
     <>
       <GlassCard>
         <Text style={[styles.hint, { color: t.inkMuted }]}>
-          Investments negative, redemptions / current value positive. Dates as YYYY-MM-DD.
+          Investments negative, redemptions / current value positive.
         </Text>
         {rows.map((r, i) => (
           <View key={i} style={styles.xirrRow}>
@@ -293,7 +294,7 @@ function XirrCalc() {
               <TextField value={r.amount} onChangeText={(v) => update(i, "amount", v)} placeholder="Amount" keyboardType="numbers-and-punctuation" />
             </View>
             <View style={styles.xirrDate}>
-              <TextField value={r.date} onChangeText={(v) => update(i, "date", v)} placeholder="YYYY-MM-DD" />
+              <DateField value={r.date} onChange={(v) => update(i, "date", v)} title="Cash flow date" style={styles.dateField} />
             </View>
             {rows.length > 2 && (
               <Pressable onPress={() => removeRow(i)} style={[styles.removeBtn, { borderColor: t.border }]}>
@@ -353,6 +354,7 @@ const styles = StyleSheet.create({
   hint: { fontSize: 12, lineHeight: 17, marginBottom: 4 },
   xirrRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: 10 },
   xirrAmount: { flex: 1.1 },
+  dateField: { paddingHorizontal: 10 },
   xirrDate: { flex: 1.4 },
   removeBtn: { width: 36, height: 36, borderRadius: 18, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
   removeText: { fontSize: 20, fontWeight: "700", lineHeight: 22 },

@@ -13,6 +13,8 @@ import type { AppNotification } from "@/lib/types"
 
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? ""
 const POLL_MS = 60_000
+/** The server only needs asking now and then: alerts are about bills and budgets, not chat. */
+const CHECK_MS = 15 * 60_000
 
 interface Value {
   notifications: AppNotification[]
@@ -37,6 +39,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const { getToken } = useClerkAuth()
   const [rows, setRows] = useState<AppNotification[]>([])
   const inFlight = useRef<Promise<void> | null>(null)
+  const lastCheck = useRef<{ userId: string; at: number } | null>(null)
   const userId = user?.id
   // Clerk's getToken changes identity on every render; keep the latest in a ref so effects and callbacks
   // that use it stay stable (otherwise the polling effect below re-runs on every render).
@@ -56,10 +59,14 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
 
   // Best-effort: new alerts are generated server-side; a failure just means we show what exists.
   const check = useCallback(async () => {
-    if (!API_BASE) return
+    if (!API_BASE || !userId) return
+    const last = lastCheck.current
+    if (last?.userId === userId && Date.now() - last.at < CHECK_MS) return
     try {
       const token = await getTokenRef.current()
       if (!token) return
+      // Recorded before the call, so a failing server isn't asked again at once.
+      lastCheck.current = { userId, at: Date.now() }
       await fetch(`${API_BASE.replace(/\/$/, "")}/api/notifications/check`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` },
@@ -67,7 +74,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     } catch {
       // offline
     }
-  }, [])
+  }, [userId])
 
   const refresh = useCallback(async () => {
     if (inFlight.current) return inFlight.current

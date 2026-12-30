@@ -6,7 +6,7 @@ set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
-for f in "$ROOT"/src/lib/finance/*.ts "$ROOT"/src/lib/accounts/*.ts "$ROOT"/src/lib/assistant/*.ts "$ROOT"/src/lib/notifications.ts "$ROOT"/src/lib/constants.ts; do cp "$f" "$TMP/"; done
+for f in "$ROOT"/src/lib/finance/*.ts "$ROOT"/src/lib/accounts/*.ts "$ROOT"/src/lib/assistant/*.ts "$ROOT"/src/lib/calendar.ts "$ROOT"/src/lib/notifications.ts "$ROOT"/src/lib/constants.ts; do cp "$f" "$TMP/"; done
 cp "$ROOT"/scripts/tests/*.ts "$TMP/"
 echo "export {}" > "$TMP/types.ts"
 echo '{"type":"module"}' > "$TMP/package.json"

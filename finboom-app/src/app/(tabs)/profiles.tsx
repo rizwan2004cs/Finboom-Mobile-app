@@ -7,7 +7,7 @@ import { Check, Plus, Trash2, Users } from "lucide-react-native"
 import { HeadingButton, Screen } from "@/components/screen"
 import { useToast } from "@/components/toast"
 import { EmptyState } from "@/components/ui/empty-state"
-import { ChipGrid, Field, TextField } from "@/components/ui/field"
+import { Dropdown, Field, TextField } from "@/components/ui/field"
 import { FormSheet } from "@/components/ui/form-sheet"
 import { GlassCard } from "@/components/ui/glass-card"
 import { Pressable } from "@/components/ui/pressable"
@@ -137,7 +137,7 @@ function ProfileForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
   return (
     <FormSheet visible onClose={onClose} title="New Profile" submitLabel="Create" submitting={saving} submitDisabled={!name.trim()} onSubmit={onSubmit} error={error}>
       <Field label="Profile Name"><TextField value={name} onChangeText={setName} placeholder="e.g. Spouse, Parents, Business" /></Field>
-      <Field label="Type"><ChipGrid options={TYPES} value={type} onChange={setType} /></Field>
+      <Field label="Type"><Dropdown options={TYPES} value={type} onChange={setType} /></Field>
     </FormSheet>
   )
 }

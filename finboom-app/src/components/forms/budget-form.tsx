@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { FormSheet } from "@/components/ui/form-sheet"
-import { Field, TextField, ChipGrid } from "@/components/ui/field"
+import { Field, TextField, Dropdown } from "@/components/ui/field"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { useInsertMutation, useUpdateMutation, useDeleteMutation } from "@/hooks/use-offline-mutation"
@@ -69,7 +69,7 @@ export function BudgetForm({
       onDelete={editing ? async () => { await del.mutateAsync(editing.id); onClose() } : undefined}
     >
       <Field label="Category">
-        <ChipGrid options={options} value={category} onChange={setCategory} />
+        <Dropdown options={options} value={category} onChange={setCategory} />
       </Field>
       <Field label="Monthly Limit">
         <TextField value={amount} onChangeText={setAmount} placeholder="0" keyboardType="decimal-pad" />
