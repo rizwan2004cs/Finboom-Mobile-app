@@ -43,7 +43,7 @@ export default function AssetsScreen() {
   const [sortDir, setSortDir] = useState<SortDir>("desc")
 
   const filters = activeProfile ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }] : undefined
-  const { data: assets = [] } = useOfflineQuery<Asset>("assets", user?.id, { filters, enabled: !!activeProfile })
+  const { data: assets = [], isPending: assetsPending } = useOfflineQuery<Asset>("assets", user?.id, { filters, enabled: !!activeProfile })
 
   const counts = countByClass(assets)
   const held = ASSET_CLASSES.filter((c) => counts[c.id])
@@ -62,6 +62,7 @@ export default function AssetsScreen() {
   return (
     <>
       <Screen
+        loading={assetsPending} skeleton="stats"
         title="Assets"
         subtitle={`${assets.length} investment${assets.length === 1 ? "" : "s"} tracked`}
         right={

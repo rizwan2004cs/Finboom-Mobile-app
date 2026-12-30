@@ -29,7 +29,7 @@ export default function FeaturesScreen() {
   const [form, setForm] = useState<{ editing: FeatureIdea | null } | null>(null)
   const update = useUpdateMutation("feature_ideas")
   const del = useDeleteMutation("feature_ideas", { successMessage: "Idea deleted" })
-  const { data: ideas = [] } = useOfflineQuery<FeatureIdea>("feature_ideas", user?.id, { order: { column: "created_at", ascending: false } })
+  const { data: ideas = [], isPending: ideasPending } = useOfflineQuery<FeatureIdea>("feature_ideas", user?.id, { order: { column: "created_at", ascending: false } })
 
   const open = ideas.filter((i) => i.status !== "done").length
   const shown = filter === "all" ? ideas : ideas.filter((i) => i.status === filter)
@@ -39,6 +39,7 @@ export default function FeaturesScreen() {
   return (
     <>
       <Screen
+        loading={ideasPending} skeleton="list"
         title="Feature Board"
         subtitle={ideas.length ? `${open} open idea${open === 1 ? "" : "s"} of ${ideas.length}` : "Jot down features you want to build later"}
         onBack={goBack}

@@ -62,7 +62,7 @@ export default function SnapshotsScreen() {
     ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }]
     : undefined
 
-  const { data: snapshots = [] } = useOfflineQuery<Snapshot>("snapshots", user?.id, {
+  const { data: snapshots = [], isPending: snapshotsPending } = useOfflineQuery<Snapshot>("snapshots", user?.id, {
     filters,
     enabled: !!activeProfile,
     order: { column: "snapshot_date", ascending: false },
@@ -136,6 +136,7 @@ export default function SnapshotsScreen() {
   return (
     <>
       <Screen
+        loading={snapshotsPending} skeleton="chart"
         title="Snapshots"
         onBack={goBack}
         subtitle="Your net worth over time"

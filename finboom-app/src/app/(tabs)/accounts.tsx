@@ -63,12 +63,12 @@ export default function AccountsScreen() {
   const filters = activeProfile
     ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }]
     : undefined
-  const { data: accounts = [] } = useOfflineQuery<Account>("accounts", user?.id, {
+  const { data: accounts = [], isPending: accountsPending } = useOfflineQuery<Account>("accounts", user?.id, {
     filters,
     enabled: !!activeProfile,
     order: { column: "created_at", ascending: true },
   })
-  const { data: transactions = [] } = useOfflineQuery<Transaction>("transactions", user?.id, {
+  const { data: transactions = [], isPending: transactionsPending } = useOfflineQuery<Transaction>("transactions", user?.id, {
     filters,
     enabled: !!activeProfile,
   })
@@ -132,6 +132,7 @@ export default function AccountsScreen() {
   return (
     <>
       <Screen
+        loading={accountsPending || transactionsPending} skeleton="list"
         title="Cash, Bank & Cards"
         subtitle={accounts.length === 0
           ? "Track where your money actually sits"

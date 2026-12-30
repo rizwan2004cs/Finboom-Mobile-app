@@ -108,12 +108,12 @@ export default function HealthScreen() {
   const [health, setHealth] = useState<HealthRow>(EMPTY)
 
   const q = { filters: activeProfile ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }] : undefined, enabled: !!activeProfile }
-  const { data: transactions = [] } = useOfflineQuery<Transaction>("transactions", user?.id, q)
-  const { data: assets = [] } = useOfflineQuery<Asset>("assets", user?.id, q)
-  const { data: liabilities = [] } = useOfflineQuery<Liability>("liabilities", user?.id, q)
+  const { data: transactions = [], isPending: transactionsPending } = useOfflineQuery<Transaction>("transactions", user?.id, q)
+  const { data: assets = [], isPending: assetsPending } = useOfflineQuery<Asset>("assets", user?.id, q)
+  const { data: liabilities = [], isPending: liabilitiesPending } = useOfflineQuery<Liability>("liabilities", user?.id, q)
   const { data: goals = [] } = useOfflineQuery<Goal>("goals", user?.id, q)
-  const { data: accounts = [] } = useOfflineQuery<Account>("accounts", user?.id, q)
-  const { data: rows, isSuccess } = useOfflineQuery<HealthCheck & { id: string }>("health_checks", user?.id, q)
+  const { data: accounts = [], isPending: accountsPending } = useOfflineQuery<Account>("accounts", user?.id, q)
+  const { data: rows, isSuccess, isPending: rowsPending } = useOfflineQuery<HealthCheck & { id: string }>("health_checks", user?.id, q)
 
   // Load the saved answers, and clear them when switching to a profile that has none.
   useEffect(() => {
@@ -175,7 +175,7 @@ export default function HealthScreen() {
   const need = derived ? fund.monthlyExpense : health.monthly_expenses
 
   return (
-    <Screen title="Financial Health Check" subtitle="Are you financially protected?" onBack={goBack}>
+    <Screen loading={transactionsPending || assetsPending || liabilitiesPending || accountsPending || rowsPending} skeleton="health" title="Financial Health Check" subtitle="Are you financially protected?" onBack={goBack}>
       <GlassCard padding={20}>
         <View style={styles.hero}>
           <Gauge score={check.score} />

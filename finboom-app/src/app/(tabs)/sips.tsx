@@ -32,9 +32,9 @@ export default function SipsScreen() {
   const [form, setForm] = useState<{ editing: Sip | null } | null>(null)
 
   const q = { filters: activeProfile ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }] : undefined, enabled: !!activeProfile }
-  const { data: sips = [] } = useOfflineQuery<Sip>("sips", user?.id, { ...q, order: { column: "sip_day", ascending: true } })
+  const { data: sips = [], isPending: sipsPending } = useOfflineQuery<Sip>("sips", user?.id, { ...q, order: { column: "sip_day", ascending: true } })
   const { data: transactions = [] } = useOfflineQuery<Transaction>("transactions", user?.id, q)
-  const { data: payments = [] } = useOfflineQuery<SipPayment>("sip_payments", user?.id, { enabled: !!activeProfile })
+  const { data: payments = [], isPending: paymentsPending } = useOfflineQuery<SipPayment>("sip_payments", user?.id, { enabled: !!activeProfile })
 
   const active = sips.filter((s) => s.active)
   const monthly = active.reduce((sum, s) => sum + (Number(s.amount) || 0), 0)
@@ -47,6 +47,7 @@ export default function SipsScreen() {
   return (
     <>
       <Screen
+        loading={sipsPending || paymentsPending} skeleton="list"
         title="SIPs"
         subtitle={active.length ? `${formatCompact(monthly)}/mo across ${active.length} active` : "Track your recurring investments"}
         onBack={goBack}

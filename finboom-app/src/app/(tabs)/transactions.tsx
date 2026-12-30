@@ -71,7 +71,7 @@ export default function TransactionsScreen() {
   const [accountId, setAccountId] = useState<string>("all")
 
   const filters = activeProfile ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }] : undefined
-  const { data: transactions = [] } = useOfflineQuery<Transaction>("transactions", user?.id, {
+  const { data: transactions = [], isPending: transactionsPending } = useOfflineQuery<Transaction>("transactions", user?.id, {
     filters,
     enabled: !!activeProfile,
     order: { column: "date", ascending: false },
@@ -138,6 +138,7 @@ export default function TransactionsScreen() {
   return (
     <>
       <Screen
+        loading={transactionsPending} skeleton="list"
         title="Transactions"
         subtitle="Income & Expenses"
         right={

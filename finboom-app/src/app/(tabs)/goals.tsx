@@ -36,7 +36,7 @@ export default function GoalsScreen() {
   const [form, setForm] = useState<{ editing: Goal | null } | null>(null)
 
   const q = { filters: activeProfile ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }] : undefined, enabled: !!activeProfile }
-  const { data: goals = [] } = useOfflineQuery<Goal>("goals", user?.id, { ...q, order: { column: "target_date", ascending: true } })
+  const { data: goals = [], isPending: goalsPending } = useOfflineQuery<Goal>("goals", user?.id, { ...q, order: { column: "target_date", ascending: true } })
   const { data: assets = [] } = useOfflineQuery<Asset>("assets", user?.id, q)
 
   const confirmDelete = (g: Goal) =>
@@ -48,6 +48,7 @@ export default function GoalsScreen() {
   return (
     <>
       <Screen
+        loading={goalsPending} skeleton="goals"
         title="Goals"
         subtitle="Track your financial goals"
         onBack={goBack}

@@ -34,10 +34,10 @@ export default function ProfilesScreen() {
   const { profiles, activeProfile, switchProfile, reloadProfiles } = useProfile()
   const [adding, setAdding] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const { data: assets = [] } = useOfflineQuery<Asset>("assets", user?.id, {})
-  const { data: liabilities = [] } = useOfflineQuery<Liability>("liabilities", user?.id, {})
-  const { data: accounts = [] } = useOfflineQuery<Account>("accounts", user?.id, {})
-  const { data: transactions = [] } = useOfflineQuery<Transaction>("transactions", user?.id, {})
+  const { data: assets = [], isPending: assetsPending } = useOfflineQuery<Asset>("assets", user?.id, {})
+  const { data: liabilities = [], isPending: liabilitiesPending } = useOfflineQuery<Liability>("liabilities", user?.id, {})
+  const { data: accounts = [], isPending: accountsPending } = useOfflineQuery<Account>("accounts", user?.id, {})
+  const { data: transactions = [], isPending: transactionsPending } = useOfflineQuery<Transaction>("transactions", user?.id, {})
 
   const wealth = profiles.map((p) => {
     const mine = <T extends { profile_id?: string | null }>(rows: T[]) => rows.filter((r) => r.profile_id === p.id)
@@ -67,6 +67,7 @@ export default function ProfilesScreen() {
   return (
     <>
       <Screen
+        loading={assetsPending || liabilitiesPending || accountsPending || transactionsPending} skeleton="list"
         title="Profiles"
         subtitle="Manage family & business profiles"
         onBack={goBack}

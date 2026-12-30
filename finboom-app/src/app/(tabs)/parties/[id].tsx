@@ -56,8 +56,8 @@ export default function PartyScreen() {
 
   if (!party) {
     return (
-      <Screen title="Party" onBack={goBack}>
-        {!isLoading && <EmptyState icon={UserX} title="Party not found" subtitle="It may have been deleted." />}
+      <Screen title="Party" onBack={goBack} loading={isLoading}>
+        <EmptyState icon={UserX} title="Party not found" subtitle="It may have been deleted." />
       </Screen>
     )
   }

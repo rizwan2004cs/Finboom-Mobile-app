@@ -45,8 +45,8 @@ export default function PartiesScreen() {
   const [entryForm, setEntryForm] = useState<EntryForm | null>(null)
   const [addParty, setAddParty] = useState(false)
 
-  const { data: parties = [] } = useOfflineQuery<Party>("parties", user?.id, { order: { column: "name", ascending: true } })
-  const { data: entries = [] } = useOfflineQuery<PartyTransaction>("party_transactions", user?.id, { order: { column: "date", ascending: false } })
+  const { data: parties = [], isPending: partiesPending } = useOfflineQuery<Party>("parties", user?.id, { order: { column: "name", ascending: true } })
+  const { data: entries = [], isPending: entriesPending } = useOfflineQuery<PartyTransaction>("party_transactions", user?.id, { order: { column: "date", ascending: false } })
 
   const today = todayLocalISO()
   const in30 = todayLocalISO(new Date(Date.now() + 30 * 86_400_000))
@@ -81,6 +81,7 @@ export default function PartiesScreen() {
   return (
     <>
       <Screen
+        loading={partiesPending || entriesPending} skeleton="stats"
         title="Parties"
         subtitle="Track money given & received"
         onBack={goBack}

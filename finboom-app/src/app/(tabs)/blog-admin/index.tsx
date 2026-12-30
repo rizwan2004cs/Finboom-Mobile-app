@@ -2,12 +2,13 @@
 // a topic, and trending ideas.
 
 import { useState } from "react"
-import { ActivityIndicator, Alert, RefreshControl, StyleSheet, View } from "react-native"
+import { Alert, RefreshControl, StyleSheet, View } from "react-native"
 import { useRouter } from "expo-router"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Lock, PenLine, WifiOff } from "lucide-react-native"
 import { HeadingButton, Screen } from "@/components/screen"
 import { useToast } from "@/components/toast"
+import { ScreenSkeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
 import { TextField } from "@/components/ui/field"
 import { GlassButton } from "@/components/ui/glass-button"
@@ -108,7 +109,7 @@ export default function BlogAdminScreen() {
       right={<HeadingButton Icon={PenLine} label="Write a post" primary onPress={() => router.navigate("/blog-admin/new" as never)} />}
       refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={t.inkMuted} />}
     >
-      {isLoading && <ActivityIndicator color={t.inkMuted} style={styles.loading} />}
+      {isLoading && <ScreenSkeleton kind="stats" />}
       {error && <EmptyState icon={WifiOff} title="Couldn't load the queue" subtitle={error.message} />}
       {s && (
         <>
@@ -184,7 +185,6 @@ export default function BlogAdminScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  loading: { marginTop: 60 },
   alert: { borderWidth: 1, borderRadius: 10, padding: 14 },
   title: { fontSize: 15, fontWeight: "600" },
   note: { fontSize: 13, lineHeight: 18, marginTop: 2 },

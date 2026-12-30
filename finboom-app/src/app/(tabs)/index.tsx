@@ -123,10 +123,10 @@ export default function DashboardScreen() {
   const enabled = !!activeProfile
   const q = { filters, enabled }
 
-  const { data: assets = [] } = useOfflineQuery<Asset>("assets", user?.id, q)
-  const { data: liabilities = [] } = useOfflineQuery<Liability>("liabilities", user?.id, q)
-  const { data: accounts = [] } = useOfflineQuery<Account>("accounts", user?.id, q)
-  const { data: transactions = [] } = useOfflineQuery<Transaction>("transactions", user?.id, q)
+  const { data: assets = [], isPending: assetsPending } = useOfflineQuery<Asset>("assets", user?.id, q)
+  const { data: liabilities = [], isPending: liabilitiesPending } = useOfflineQuery<Liability>("liabilities", user?.id, q)
+  const { data: accounts = [], isPending: accountsPending } = useOfflineQuery<Account>("accounts", user?.id, q)
+  const { data: transactions = [], isPending: transactionsPending } = useOfflineQuery<Transaction>("transactions", user?.id, q)
   const { data: goals = [] } = useOfflineQuery<Goal>("goals", user?.id, q)
   const { data: sips = [] } = useOfflineQuery<Sip>("sips", user?.id, q)
   const { data: sipPayments = [] } = useOfflineQuery<SipPayment>("sip_payments", user?.id, { enabled })
@@ -157,6 +157,7 @@ export default function DashboardScreen() {
   return (
     <>
       <Screen
+        loading={assetsPending || liabilitiesPending || accountsPending || transactionsPending} skeleton="home"
         title="Dashboard"
         hideHeading
         refreshControl={<RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />}

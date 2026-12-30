@@ -2,7 +2,7 @@
 
 import { goBack } from "@/lib/go-back"
 import { useMemo, useRef } from "react"
-import { ActivityIndicator, Image, Share, StyleSheet, View, type ScrollView } from "react-native"
+import { Image, Share, StyleSheet, View, type ScrollView } from "react-native"
 import { useLocalSearchParams } from "expo-router"
 import { ChevronLeft, FileQuestion, Share2, WifiOff } from "lucide-react-native"
 import { Screen } from "@/components/screen"
@@ -10,6 +10,7 @@ import { SectionMarker } from "@/components/blog/section-marker"
 import { blockText, PostBody, sectionKey } from "@/components/blog/post-body"
 import { Zoomable } from "@/components/blog/zoomable"
 import { PostListCard } from "@/components/blog/post-card"
+import { ScreenSkeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Pressable } from "@/components/ui/pressable"
 import { Text } from "@/components/ui/text"
@@ -62,7 +63,7 @@ export default function BlogPostScreen() {
         )}
       </View>
       {isLoading ? (
-        <ActivityIndicator color={t.inkMuted} style={styles.loading} />
+        <ScreenSkeleton kind="article" />
       ) : isError ? (
         <EmptyState icon={WifiOff} title="Couldn't load this article" subtitle="Check your connection and open it again." />
       ) : !post ? (
@@ -96,7 +97,6 @@ const styles = StyleSheet.create({
   bar: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   barBtn: { flexDirection: "row", alignItems: "center", gap: 5, minHeight: 36 },
   barText: { fontSize: 14, fontWeight: "500" },
-  loading: { marginTop: 80 },
   head: { gap: 10 },
   meta: { fontSize: 11, lineHeight: 16 },
   title: { fontSize: 27, fontWeight: "700", lineHeight: 33, letterSpacing: -0.6 },

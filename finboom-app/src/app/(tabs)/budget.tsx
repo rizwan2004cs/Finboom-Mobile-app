@@ -48,8 +48,8 @@ export default function BudgetScreen() {
   const [form, setForm] = useState<{ editing: Budget | null } | null>(null)
 
   const q = { filters: activeProfile ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }] : undefined, enabled: !!activeProfile }
-  const { data: all = [] } = useOfflineQuery<Budget>("budgets", user?.id, q)
-  const { data: transactions = [] } = useOfflineQuery<Transaction>("transactions", user?.id, q)
+  const { data: all = [], isPending: allPending } = useOfflineQuery<Budget>("budgets", user?.id, q)
+  const { data: transactions = [], isPending: transactionsPending } = useOfflineQuery<Transaction>("transactions", user?.id, q)
 
   const [y, m] = month.split("-").map(Number)
   const monthLabel = new Date(y, m - 1, 1).toLocaleDateString("en-IN", { month: "long", year: "numeric" })
@@ -86,6 +86,7 @@ export default function BudgetScreen() {
   return (
     <>
       <Screen
+        loading={allPending || transactionsPending} skeleton="goals"
         title="Budget"
         subtitle="Plan your monthly spending"
         onBack={goBack}

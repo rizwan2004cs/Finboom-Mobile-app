@@ -44,13 +44,13 @@ export default function AnalyticsScreen() {
     ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }]
     : undefined
 
-  const { data: assets = [] } = useOfflineQuery<Asset>("assets", user?.id, { filters, enabled: !!activeProfile })
-  const { data: snapshots = [] } = useOfflineQuery<Snapshot>("snapshots", user?.id, {
+  const { data: assets = [], isPending: assetsPending } = useOfflineQuery<Asset>("assets", user?.id, { filters, enabled: !!activeProfile })
+  const { data: snapshots = [], isPending: snapshotsPending } = useOfflineQuery<Snapshot>("snapshots", user?.id, {
     filters,
     enabled: !!activeProfile,
     order: { column: "snapshot_date", ascending: true },
   })
-  const { data: transactions = [] } = useOfflineQuery<Transaction>("transactions", user?.id, {
+  const { data: transactions = [], isPending: transactionsPending } = useOfflineQuery<Transaction>("transactions", user?.id, {
     filters,
     enabled: !!activeProfile,
   })
@@ -85,6 +85,7 @@ export default function AnalyticsScreen() {
 
   return (
     <Screen
+      loading={assetsPending || transactionsPending || snapshotsPending} skeleton="chart"
       title="Analytics"
       subtitle="Where your money goes"
       onBack={goBack}

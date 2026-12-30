@@ -2,11 +2,12 @@
 
 import { goBack } from "@/lib/go-back"
 import { useState } from "react"
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, TextInput, View } from "react-native"
+import { RefreshControl, ScrollView, StyleSheet, TextInput, View } from "react-native"
 import { useRouter } from "expo-router"
 import { BookOpen, Search, SlidersHorizontal, WifiOff } from "lucide-react-native"
 import { HeadingButton, Screen } from "@/components/screen"
 import { PostListCard } from "@/components/blog/post-card"
+import { ScreenSkeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
 import { GlassButton } from "@/components/ui/glass-button"
 import { Pressable } from "@/components/ui/pressable"
@@ -44,7 +45,7 @@ export default function BlogScreen() {
       refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={t.inkMuted} />}
     >
       {isLoading ? (
-        <ActivityIndicator color={t.inkMuted} style={styles.loading} />
+        <ScreenSkeleton kind="blog" />
       ) : isError && posts.length === 0 ? (
         <EmptyState icon={WifiOff} title="Couldn't load the blog" subtitle="Check your connection, then pull down to try again." />
       ) : (
@@ -95,7 +96,6 @@ export default function BlogScreen() {
 }
 
 const styles = StyleSheet.create({
-  loading: { marginTop: 80 },
   search: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 46, paddingHorizontal: 14, borderRadius: RADIUS.control },
   input: { flex: 1, fontSize: 14, fontFamily: FONT.regular, paddingVertical: 0 },
   tabs: { marginHorizontal: -16, borderBottomWidth: 1, flexGrow: 0 },

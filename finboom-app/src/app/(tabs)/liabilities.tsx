@@ -35,14 +35,14 @@ export default function LiabilitiesScreen() {
     ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }]
     : undefined
 
-  const { data: liabilities = [] } = useOfflineQuery<Liability>("liabilities", user?.id, {
+  const { data: liabilities = [], isPending: liabilitiesPending } = useOfflineQuery<Liability>("liabilities", user?.id, {
     filters,
     enabled: !!activeProfile,
     order: { column: "outstanding_amount", ascending: false },
   })
 
-  const { data: accounts = [] } = useOfflineQuery<Account>("accounts", user?.id, { filters, enabled: !!activeProfile })
-  const { data: transactions = [] } = useOfflineQuery<Transaction>("transactions", user?.id, { filters, enabled: !!activeProfile })
+  const { data: accounts = [], isPending: accountsPending } = useOfflineQuery<Account>("accounts", user?.id, { filters, enabled: !!activeProfile })
+  const { data: transactions = [], isPending: transactionsPending } = useOfflineQuery<Transaction>("transactions", user?.id, { filters, enabled: !!activeProfile })
   const del = useDeleteMutation("liabilities", { successMessage: "Liability deleted" })
 
   const total = liabilities.reduce((sum, l) => sum + (Number(l.outstanding_amount) || 0), 0)
@@ -68,6 +68,7 @@ export default function LiabilitiesScreen() {
   return (
     <>
       <Screen
+        loading={liabilitiesPending || accountsPending || transactionsPending} skeleton="stats"
         title="Liabilities"
         subtitle={`${liabilities.length} active loan${liabilities.length === 1 ? "" : "s"}${cards.length ? ` · ${cards.length} card${cards.length === 1 ? "" : "s"}` : ""}`}
         right={<HeadingButton Icon={Plus} label="Add loan" primary onPress={openAdd} />}

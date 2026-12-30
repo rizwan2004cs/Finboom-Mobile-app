@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { ActivityIndicator, StyleSheet, View } from "react-native"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { useAuth as useClerkAuth } from "@clerk/clerk-expo"
 import { useUser } from "@/hooks/use-auth"
-import { useTheme } from "@/theme"
+import { BrandLoader } from "@/components/brand-loader"
 import { claimFlagKey, isFinalClaimResult, requestLegacyClaim } from "@/lib/legacy-claim"
 
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? ""
@@ -18,7 +17,6 @@ const MAX_WAIT_MS = 6000
 export function LegacyClaimGate({ children }: { children: ReactNode }) {
   const { user } = useUser()
   const { getToken } = useClerkAuth()
-  const t = useTheme()
   const userId = user?.id
   const [doneFor, setDoneFor] = useState<string | null>(null)
   // getToken's identity changes every render; a ref keeps the effect below from restarting each time.
@@ -57,17 +55,7 @@ export function LegacyClaimGate({ children }: { children: ReactNode }) {
   }, [userId])
 
   if (userId && doneFor !== userId) {
-    return (
-      // Same blank canvas and single spinner as the launch splash, so startup reads as one loading
-      // state instead of two different ones in a row.
-      <View style={[styles.wrap, { backgroundColor: t.canvas }]}>
-        <ActivityIndicator color={t.ink} />
-      </View>
-    )
+    return <BrandLoader />
   }
   return <>{children}</>
 }
-
-const styles = StyleSheet.create({
-  wrap: { flex: 1, alignItems: "center", justifyContent: "center" },
-})
