@@ -4,6 +4,7 @@ import "@/global.css"
 import { useEffect } from "react"
 import { useFonts, Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold } from "@expo-google-fonts/geist"
 import { GeistMono_400Regular, GeistMono_500Medium, GeistMono_600SemiBold } from "@expo-google-fonts/geist-mono"
+import { SourceSerif4_400Regular, SourceSerif4_600SemiBold } from "@expo-google-fonts/source-serif-4"
 import { View, ActivityIndicator, StyleSheet } from "react-native"
 import { Stack, useRouter, useSegments } from "expo-router"
 import { StatusBar } from "expo-status-bar"
@@ -18,6 +19,7 @@ function RootNavigator() {
   const [fontsLoaded] = useFonts({
     Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold,
     GeistMono_400Regular, GeistMono_500Medium, GeistMono_600SemiBold,
+    SourceSerif4_400Regular, SourceSerif4_600SemiBold, // blog articles
   })
   const { isLoaded, isSignedIn } = useAuth()
   const segments = useSegments()

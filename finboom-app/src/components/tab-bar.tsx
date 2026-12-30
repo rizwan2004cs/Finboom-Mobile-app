@@ -28,6 +28,7 @@ import {
   Settings,
   BarChart3,
   Landmark,
+  BookOpen,
   Sparkles,
   type LucideIcon,
 } from "lucide-react-native"
@@ -51,6 +52,7 @@ const MORE_ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/analytics", label: "Analytics", icon: BarChart3 },
   { href: "/health", label: "Health", icon: Heart },
   { href: "/tools", label: "Calculators", icon: Calculator },
+  { href: "/blog", label: "Blog", icon: BookOpen },
   { href: "/profiles", label: "Profiles", icon: Users },
   { href: "/settings", label: "Settings", icon: Settings },
 ]

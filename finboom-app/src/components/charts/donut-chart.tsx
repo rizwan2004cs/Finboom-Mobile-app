@@ -39,6 +39,8 @@ export function DonutChart({
         .map((d, i) => {
           const frac = d.value / total
           const len = frac * circ
+          // A hairline gap between slices, dropped when a slice is too thin to spare it.
+          const drawn = frac < 1 && len > 4 ? len - 1.5 : len
           const seg = (
             <Circle
               key={i}
@@ -47,7 +49,7 @@ export function DonutChart({
               r={r}
               stroke={d.color}
               strokeWidth={strokeWidth}
-              strokeDasharray={`${len} ${circ - len}`}
+              strokeDasharray={`${drawn} ${circ - drawn}`}
               strokeDashoffset={-offset}
               strokeLinecap="butt"
               fill="none"

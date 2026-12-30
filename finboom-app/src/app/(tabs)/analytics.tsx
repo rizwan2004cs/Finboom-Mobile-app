@@ -21,15 +21,18 @@ import { useOffline } from "@/providers/offline-provider"
 import { useCurrency } from "@/hooks/use-currency"
 import { computeClassAllocation, type AssetLike } from "@/lib/finance/portfolio"
 import { EXPENSE_CATEGORIES } from "@/lib/constants"
-import { CHART_SERIES } from "@/lib/chart-palette"
+import { CHART_SERIES, CHART_SERIES_DARK } from "@/lib/chart-palette"
+import { todayLocalISO } from "@/lib/accounts/account-actions"
+import { sumCashflow, transactionsInMonth } from "@/lib/finance/monthly-cashflow"
+import { isAccountMovement } from "@/lib/finance/accounts"
+import { sixMonthWindowKey } from "@/lib/finance/wealth-check"
 import type { Asset, Transaction, Snapshot } from "@/lib/types"
-
-const PALETTE = [...CHART_SERIES]
 
 const CATEGORY_LABEL = Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c.id, c.label]))
 
 export default function AnalyticsScreen() {
   const t = useTheme()
+  const PALETTE = t.scheme === "dark" ? CHART_SERIES_DARK : CHART_SERIES
   const router = useRouter()
   const { user } = useUser()
   const { activeProfile } = useProfile()
@@ -49,41 +52,32 @@ export default function AnalyticsScreen() {
   const { data: transactions = [] } = useOfflineQuery<Transaction>("transactions", user?.id, {
     filters,
     enabled: !!activeProfile,
-    limit: 1000,
   })
 
   const classAlloc = useMemo(() => computeClassAllocation(assets as unknown as AssetLike[]), [assets])
   const trend = snapshots.map((s) => Number(s.net_worth) || 0)
 
   const spending = useMemo<BarDatum[]>(() => {
-    const month = new Date().toISOString().slice(0, 7)
+    const today = todayLocalISO()
     const map: Record<string, number> = {}
-    for (const tx of transactions) {
-      if (tx.type !== "expense" || !tx.date?.startsWith(month)) continue
+    // Transfers and balance adjustments are not spending.
+    for (const tx of transactionsInMonth(transactions, today.slice(0, 7))) {
+      if (tx.type !== "expense" || tx.date > today || isAccountMovement(tx)) continue
       map[tx.category] = (map[tx.category] || 0) + (Number(tx.amount) || 0)
     }
     return Object.entries(map)
       .sort((a, b) => b[1] - a[1])
       .slice(0, 8)
-      .map(([cat, value], i) => ({
+      .map(([cat, value]) => ({
         label: CATEGORY_LABEL[cat] ?? cat,
         value,
         display: formatCompact(value),
-        color: PALETTE[i % PALETTE.length],
       }))
   }, [transactions, formatCompact])
 
   const incomeVsExpense = useMemo(() => {
-    const now = new Date()
-    const start = new Date(now.getFullYear(), now.getMonth() - 5, 1)
-    let income = 0
-    let expense = 0
-    for (const tx of transactions) {
-      if (!tx.date || new Date(tx.date) < start) continue
-      if (tx.type === "income") income += Number(tx.amount) || 0
-      else expense += Number(tx.amount) || 0
-    }
-    return { income, expense, saved: income - expense }
+    const from = sixMonthWindowKey()
+    return sumCashflow(transactions.filter((tx) => (tx.date ?? "").slice(0, 7) >= from))
   }, [transactions])
 
   const hasData = assets.length > 0 || transactions.length > 0 || snapshots.length > 0
@@ -91,6 +85,7 @@ export default function AnalyticsScreen() {
   return (
     <Screen
       title="Analytics"
+      subtitle="Where your money goes"
       onBack={() => router.back()}
       refreshControl={
         <RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />
@@ -101,23 +96,22 @@ export default function AnalyticsScreen() {
       ) : (
         <>
           {trend.length >= 2 && (
-            <GlassCard>
+            <GlassCard padding={20}>
               <Text style={[styles.title, { color: t.ink }]}>Net Worth Trend</Text>
               <Text style={[styles.subValue, { color: t.ink }]}>{formatCompact(trend[trend.length - 1])}</Text>
-              <LineChart data={trend} height={150} color={t.positive} />
+              <LineChart data={trend} height={150} color={t.ink} />
               <Text style={[styles.caption, { color: t.inkFaint }]}>{snapshots.length} snapshots</Text>
             </GlassCard>
           )}
 
           {classAlloc.length > 0 && (
-            <GlassCard>
+            <GlassCard padding={20}>
               <Text style={[styles.title, { color: t.ink }]}>Asset Allocation</Text>
               <View style={styles.allocWrap}>
                 <DonutChart
                   data={classAlloc.map((s, i) => ({ value: s.value, color: PALETTE[i % PALETTE.length] }))}
-                  size={150}
-                  centerLabel={String(classAlloc.length)}
-                  centerSub="classes"
+                  size={124}
+                  strokeWidth={26}
                 />
                 <View style={styles.legend}>
                   {classAlloc.slice(0, 8).map((slice, i) => (
@@ -132,22 +126,22 @@ export default function AnalyticsScreen() {
             </GlassCard>
           )}
 
-          <GlassCard>
+          <GlassCard padding={20}>
             <Text style={[styles.title, { color: t.ink }]}>Income vs Expense (6 mo)</Text>
             <BarChart
               data={[
-                { label: "Income", value: incomeVsExpense.income, display: formatCompact(incomeVsExpense.income), color: t.positive },
-                { label: "Expense", value: incomeVsExpense.expense, display: formatCompact(incomeVsExpense.expense), color: t.negative },
+                { label: "Income", value: incomeVsExpense.income, display: formatCompact(incomeVsExpense.income) },
+                { label: "Expense", value: incomeVsExpense.expense, display: formatCompact(incomeVsExpense.expense), color: t.inkFaint },
               ]}
             />
-            <Text style={[styles.caption, { color: incomeVsExpense.saved >= 0 ? t.positive : t.negative }]}>
-              {incomeVsExpense.saved >= 0 ? "Saved " : "Overspent "}
-              {formatCompact(Math.abs(incomeVsExpense.saved))}
+            <Text style={[styles.caption, { color: incomeVsExpense.surplus >= 0 ? t.positive : t.negative }]}>
+              {incomeVsExpense.surplus >= 0 ? "Saved " : "Overspent "}
+              {formatCompact(Math.abs(incomeVsExpense.surplus))}
             </Text>
           </GlassCard>
 
           {spending.length > 0 && (
-            <GlassCard>
+            <GlassCard padding={20}>
               <Text style={[styles.title, { color: t.ink }]}>This Month's Spending</Text>
               <BarChart data={spending} />
             </GlassCard>
@@ -159,13 +153,13 @@ export default function AnalyticsScreen() {
 }
 
 const styles = StyleSheet.create({
-  title: { fontSize: 16, fontWeight: "700", marginBottom: 10 },
+  title: { fontSize: 17, fontWeight: "600", letterSpacing: -0.2, marginBottom: 12 },
   subValue: { fontSize: 24, fontWeight: "800", letterSpacing: -0.6, marginBottom: 6 },
   caption: { fontSize: 12, marginTop: 10, fontWeight: "600" },
-  allocWrap: { alignItems: "center", gap: 16 },
-  legend: { alignSelf: "stretch", gap: 9 },
+  allocWrap: { flexDirection: "row", alignItems: "center", gap: 20, marginTop: 6 },
+  legend: { flex: 1, gap: 10 },
   legendRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
-  legendLabel: { fontSize: 14, fontWeight: "600", flex: 1 },
-  legendPct: { fontSize: 13, fontWeight: "600" },
+  dot: { width: 9, height: 9, borderRadius: 5 },
+  legendLabel: { fontSize: 12, flex: 1 },
+  legendPct: { fontSize: 12, fontWeight: "500" },
 })

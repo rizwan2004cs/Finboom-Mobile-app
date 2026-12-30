@@ -1,220 +1,287 @@
-// Wealth Health check: an editable questionnaire (insurance, emergency fund,
-// expenses) plus a live 0-100 Wealth Check score and per-pillar breakdown,
-// computed by the ported computeWealthCheck engine. Mirrors the web health page.
+// Financial Health Check, section for section like the website: the Wealth Check gauge with its dimensions,
+// the three essentials (term cover, health cover, emergency fund), save, then actions and recommendations.
+// The score comes from the website's own lib/finance/wealth-check.ts.
 
-import { useEffect, useMemo, useState } from "react"
-import { View, StyleSheet } from "react-native"
-import { Text } from "@/components/ui/text"
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react"
+import { StyleSheet, View } from "react-native"
 import { useRouter } from "expo-router"
+import Svg, { Circle } from "react-native-svg"
+import { CircleCheck, Heart, Info, Shield, TriangleAlert, type LucideIcon } from "lucide-react-native"
 import { Screen } from "@/components/screen"
-import { GlassCard } from "@/components/ui/glass-card"
-import { GlassButton } from "@/components/ui/glass-button"
 import { Field, TextField, Toggle } from "@/components/ui/field"
-import { useTheme } from "@/theme"
+import { GlassButton } from "@/components/ui/glass-button"
+import { GlassCard } from "@/components/ui/glass-card"
+import { Text } from "@/components/ui/text"
+import { useTheme, type ThemeTokens } from "@/theme"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
+import { useCurrency } from "@/hooks/use-currency"
 import { useOfflineQuery } from "@/hooks/use-offline-query"
 import { useInsertMutation, useUpdateMutation } from "@/hooks/use-offline-mutation"
-import { computeWealthCheck, type DimStatus } from "@/lib/finance/wealth-check"
-import { formatINR } from "@/lib/finance/format"
-import type { HealthCheck, Asset, Liability, Goal, Transaction } from "@/lib/types"
+import {
+  averageMonthlyCashflow, computeWealthCheck, EMERGENCY_FUND_TARGET_MONTHS, emergencyFundMonths,
+} from "@/lib/finance/wealth-check"
+import type { Account, Asset, Goal, HealthCheck, Liability, Transaction } from "@/lib/types"
 
 type HealthRow = HealthCheck & { id?: string }
+const EMPTY: HealthRow = {
+  has_term_insurance: false, term_insurance_cover: 0, has_health_insurance: false,
+  health_insurance_cover: 0, emergency_fund_months: 0, monthly_expenses: 0,
+}
+
+/** The score ramp: strong, fair, weak. The number and grade always sit beside it. */
+const ramp = (t: ThemeTokens, score: number) => (score >= 80 ? t.positive : score >= 45 ? t.accent : t.negative)
+
+function Bar({ score }: { score: number }) {
+  const t = useTheme()
+  return (
+    <View style={[styles.track, { backgroundColor: t.wash }]}>
+      <View style={[styles.fill, { width: `${Math.max(0, Math.min(100, score))}%`, backgroundColor: ramp(t, score) }]} />
+    </View>
+  )
+}
+
+function Gauge({ score }: { score: number }) {
+  const t = useTheme()
+  const c = 2 * Math.PI * 42
+  return (
+    <View style={styles.gauge}>
+      <Svg width={112} height={112} viewBox="0 0 100 100" style={styles.rotated}>
+        <Circle cx={50} cy={50} r={42} fill="none" stroke={t.border} strokeWidth={5} />
+        {score > 0 && <Circle cx={50} cy={50} r={42} fill="none" stroke={ramp(t, score)} strokeWidth={5} strokeLinecap="round" strokeDasharray={`${(score / 100) * c} ${c}`} />}
+      </Svg>
+      <View style={styles.gaugeText}>
+        <Text mono style={[styles.score, { color: ramp(t, score) }]}>{score}</Text>
+        <Text mono style={[styles.of, { color: t.inkFaint }]}>/ 100</Text>
+      </View>
+    </View>
+  )
+}
+
+/** Numeric field that keeps what is being typed ("2.") and follows outside changes (a saved value loading). */
+function NumberInput({ value, onChange, placeholder }: { value: number; onChange: (n: number) => void; placeholder: string }) {
+  const show = (n: number) => (n ? String(Math.round(n * 100) / 100) : "")
+  const [text, setText] = useState(show(value))
+  const sent = useRef(value)
+  useEffect(() => {
+    if (Math.abs(value - sent.current) > 0.005) { sent.current = value; setText(show(value)) }
+  }, [value])
+  return (
+    <TextField
+      value={text}
+      placeholder={placeholder}
+      keyboardType="decimal-pad"
+      onChangeText={(v) => {
+        const clean = v.replace(/[^\d.]/g, "")
+        const n = Number(clean)
+        if (!Number.isFinite(n)) return
+        setText(clean); sent.current = n; onChange(n)
+      }}
+    />
+  )
+}
+
+function Essential({ Icon, title, hint, score, children }: { Icon: LucideIcon; title: string; hint: string; score: number; children: ReactNode }) {
+  const t = useTheme()
+  return (
+    <GlassCard padding={20}>
+      <View style={styles.essHead}>
+        <Icon size={20} color={t.ink} strokeWidth={1.6} />
+        <View style={styles.flex}>
+          <Text style={[styles.essTitle, { color: t.ink }]}>{title}</Text>
+          <Text style={[styles.small, { color: t.inkFaint }]}>{hint}</Text>
+        </View>
+        {score >= 80 ? <CircleCheck size={20} color={t.ink} strokeWidth={1.7} /> : <TriangleAlert size={20} color={t.inkFaint} strokeWidth={1.7} />}
+      </View>
+      <View style={styles.essBody}>{children}<Bar score={score} /></View>
+    </GlassCard>
+  )
+}
 
 export default function HealthScreen() {
   const t = useTheme()
   const router = useRouter()
   const { user } = useUser()
   const { activeProfile } = useProfile()
+  const { formatCompact, symbol, currency, toINR, convert } = useCurrency()
+  const [health, setHealth] = useState<HealthRow>(EMPTY)
 
-  const [health, setHealth] = useState<HealthRow>({
-    has_term_insurance: false,
-    term_insurance_cover: 0,
-    has_health_insurance: false,
-    health_insurance_cover: 0,
-    emergency_fund_months: 0,
-    monthly_expenses: 0,
-  })
+  const q = { filters: activeProfile ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }] : undefined, enabled: !!activeProfile }
+  const { data: transactions = [] } = useOfflineQuery<Transaction>("transactions", user?.id, q)
+  const { data: assets = [] } = useOfflineQuery<Asset>("assets", user?.id, q)
+  const { data: liabilities = [] } = useOfflineQuery<Liability>("liabilities", user?.id, q)
+  const { data: goals = [] } = useOfflineQuery<Goal>("goals", user?.id, q)
+  const { data: accounts = [] } = useOfflineQuery<Account>("accounts", user?.id, q)
+  const { data: rows, isSuccess } = useOfflineQuery<HealthCheck & { id: string }>("health_checks", user?.id, q)
 
-  const pf = activeProfile
-    ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }]
-    : undefined
-
-  const { data: txData = [] } = useOfflineQuery<Transaction>("transactions", user?.id, { filters: pf, enabled: !!activeProfile })
-  const { data: assets = [] } = useOfflineQuery<Asset>("assets", user?.id, { filters: pf, enabled: !!activeProfile })
-  const { data: liabilities = [] } = useOfflineQuery<Liability>("liabilities", user?.id, { filters: pf, enabled: !!activeProfile })
-  const { data: goals = [] } = useOfflineQuery<Goal>("goals", user?.id, { filters: pf, enabled: !!activeProfile })
-  const { data: healthRows = [] } = useOfflineQuery<HealthCheck & { id: string }>("health_checks", user?.id, { filters: pf, enabled: !!activeProfile })
-  const healthData = healthRows[0]
-
-  const insertHealth = useInsertMutation<HealthCheck & { id: string }>("health_checks", {
-    successMessage: "Health check saved",
-    errorMessage: "Couldn't save your health check. Please try again.",
-  })
-  const updateHealth = useUpdateMutation<HealthCheck & { id: string }>("health_checks", {
-    successMessage: "Health check saved",
-    errorMessage: "Couldn't save your health check. Please try again.",
-  })
-  const saving = insertHealth.isPending || updateHealth.isPending
-
+  // Load the saved answers, and clear them when switching to a profile that has none.
   useEffect(() => {
-    if (healthData) setHealth(healthData)
-  }, [healthData])
+    if (isSuccess) setHealth(rows?.[0] ?? EMPTY)
+  }, [isSuccess, rows])
 
-  const monthlyIncome = useMemo(() => {
-    const now = new Date()
-    const windowStart = new Date(now.getFullYear(), now.getMonth() - 5, 1)
-    const incomes = txData.filter((tx) => tx.type === "income" && new Date(tx.date) >= windowStart)
-    if (incomes.length === 0) return 0
-    const total = incomes.reduce((sum, tx) => sum + Number(tx.amount), 0)
-    const months = new Set(incomes.map((tx) => tx.date.slice(0, 7)))
-    return months.size > 0 ? total / months.size : 0
-  }, [txData])
+  const messages = { successMessage: "Health check saved", errorMessage: "Couldn't save your health check. Please try again." }
+  const insert = useInsertMutation<HealthCheck & { id: string }>("health_checks", messages)
+  const update = useUpdateMutation<HealthCheck & { id: string }>("health_checks", messages)
+  const set = (patch: Partial<HealthRow>) => setHealth((h) => ({ ...h, ...patch }))
 
-  const wealthCheck = useMemo(
-    () => computeWealthCheck({ assets, liabilities, transactions: txData, goals, health, monthlyIncome }),
-    [assets, liabilities, txData, goals, health, monthlyIncome]
+  const monthlyIncome = useMemo(() => averageMonthlyCashflow(transactions, "income"), [transactions])
+  const check = useMemo(
+    () => computeWealthCheck({ assets, liabilities, transactions, goals, health, monthlyIncome, accounts }),
+    [assets, liabilities, transactions, goals, health, monthlyIncome, accounts],
   )
+  const fund = useMemo(() => emergencyFundMonths({ health, accounts, transactions }), [health, accounts, transactions])
+  const derived = fund.source === "derived"
 
-  const statusColor = (s: DimStatus) =>
-    s === "strong" ? t.positive : s === "fair" ? "#ff9f0a" : t.negative
+  const annual = monthlyIncome * 12
+  const idealTerm = annual * 10
+  const idealHealth = Math.max(500000, annual * 0.5)
+  // Without an income estimate, term cover can't be judged: score it as unknown (0), not as full marks.
+  const termScore = health.has_term_insurance && idealTerm > 0 ? Math.min(100, (health.term_insurance_cover / idealTerm) * 100) : 0
+  const healthScore = health.has_health_insurance ? Math.min(100, (health.health_insurance_cover / idealHealth) * 100) : 0
+  const emergency = check.dimensions.find((d) => d.key === "emergency")
+  const emergencyScore = emergency?.score ?? 0
+  const overall = Math.round((termScore + healthScore + emergencyScore) / 3)
 
-  const setField = <K extends keyof HealthRow>(key: K, value: HealthRow[K]) =>
-    setHealth((prev) => ({ ...prev, [key]: value }))
+  const actions = check.dimensions.filter((d) => d.action).sort((a, b) => a.score - b.score).slice(0, 3)
+  const advice = [
+    !health.has_term_insurance && "Get term insurance immediately. Cover should be at least 10x your annual income.",
+    health.has_term_insurance && termScore < 80 && `Consider increasing your term cover to at least ${formatCompact(idealTerm)}.`,
+    !health.has_health_insurance && `Get health insurance with at least ${formatCompact(500000)} cover. Medical costs are rising rapidly.`,
+    emergency?.action,
+    overall >= 80 && "You're doing great! Consider reviewing your coverage annually.",
+  ].filter((x): x is string => !!x)
 
-  const saveHealth = async () => {
+  const save = async () => {
     if (!user || !activeProfile) return
-    const payload = {
-      user_id: user.id,
-      profile_id: activeProfile.id,
-      has_term_insurance: health.has_term_insurance,
-      term_insurance_cover: health.term_insurance_cover,
-      has_health_insurance: health.has_health_insurance,
-      health_insurance_cover: health.health_insurance_cover,
-      emergency_fund_months: health.emergency_fund_months,
-      monthly_expenses: health.monthly_expenses,
-      updated_at: new Date().toISOString(),
+    const { id, has_term_insurance, term_insurance_cover, has_health_insurance, health_insurance_cover, emergency_fund_months, monthly_expenses } = health
+    const data = {
+      user_id: user.id, profile_id: activeProfile.id, has_term_insurance, term_insurance_cover, has_health_insurance,
+      health_insurance_cover, emergency_fund_months, monthly_expenses, updated_at: new Date().toISOString(),
     }
-    if (health.id) {
-      await updateHealth.mutateAsync({ id: health.id, data: payload })
-    } else {
-      const res = await insertHealth.mutateAsync(payload)
-      if (res?.data?.id) setHealth((prev) => ({ ...prev, id: res.data!.id }))
+    if (id) await update.mutateAsync({ id, data })
+    else {
+      const res = await insert.mutateAsync(data)
+      if (res?.data?.id) set({ id: res.data.id })
     }
   }
 
+  const bullet = (key: string, content: ReactNode) => (
+    <View key={key} style={styles.bulletRow}>
+      <Text style={{ color: t.inkFaint }}>•</Text>
+      <Text style={[styles.bulletText, { color: t.inkMuted }]}>{content}</Text>
+    </View>
+  )
+  const need = derived ? fund.monthlyExpense : health.monthly_expenses
+
   return (
-    <Screen title="Wealth Health" onBack={() => router.back()}>
-      {/* Score hero */}
-      <GlassCard elevated>
-        <Text style={[styles.scoreLabel, { color: t.inkMuted }]}>Wealth Check Score</Text>
-        <View style={styles.scoreRow}>
-          <Text style={[styles.score, { color: t.ink }]}>{wealthCheck.score}</Text>
-          <Text style={[styles.scoreMax, { color: t.inkFaint }]}>/100</Text>
-        </View>
-        <Text style={[styles.grade, { color: statusColor(wealthCheck.score >= 75 ? "strong" : wealthCheck.score >= 45 ? "fair" : "weak") }]}>
-          {wealthCheck.grade}
-        </Text>
-      </GlassCard>
-
-      {/* Pillar breakdown */}
-      {wealthCheck.dimensions.map((d) => (
-        <GlassCard key={d.key} padding={16}>
-          <View style={styles.dimHead}>
-            <View style={styles.dimLeft}>
-              <View style={[styles.dot, { backgroundColor: statusColor(d.status) }]} />
-              <Text style={[styles.dimLabel, { color: t.ink }]}>{d.label}</Text>
-            </View>
-            <Text style={[styles.dimScore, { color: statusColor(d.status) }]}>{d.score}</Text>
+    <Screen title="Financial Health Check" subtitle="Are you financially protected?" onBack={() => router.back()}>
+      <GlassCard padding={20}>
+        <View style={styles.hero}>
+          <Gauge score={check.score} />
+          <View style={styles.flex}>
+            <Text mono style={[styles.label, { color: t.inkFaint }]}>WEALTH CHECK</Text>
+            <Text style={[styles.grade, { color: t.ink }]}>{check.grade}</Text>
+            <Text style={[styles.small, { color: t.inkFaint }]}>Allocation, protection, tax, debt, savings &amp; goals</Text>
           </View>
-          <Text style={[styles.dimDetail, { color: t.inkMuted }]}>{d.detail}</Text>
-          {d.action && <Text style={[styles.dimAction, { color: t.inkFaint }]}>→ {d.action}</Text>}
-        </GlassCard>
-      ))}
-
-      {/* Editable questionnaire */}
-      <Text style={[styles.sectionTitle, { color: t.ink }]}>Your details</Text>
-      <GlassCard>
-        <Toggle
-          label="Term Insurance"
-          description="Life cover for your dependents"
-          value={health.has_term_insurance}
-          onValueChange={(v) => setField("has_term_insurance", v)}
-        />
-        {health.has_term_insurance && (
-          <>
-            <View style={styles.gap} />
-            <Field label="Term Cover (₹)">
-              <TextField
-                value={health.term_insurance_cover ? String(health.term_insurance_cover) : ""}
-                onChangeText={(v) => setField("term_insurance_cover", Number(v) || 0)}
-                keyboardType="decimal-pad"
-              />
-            </Field>
-          </>
-        )}
-        <View style={styles.gap} />
-        <Toggle
-          label="Health Insurance"
-          description="Medical cover for your family"
-          value={health.has_health_insurance}
-          onValueChange={(v) => setField("has_health_insurance", v)}
-        />
-        {health.has_health_insurance && (
-          <>
-            <View style={styles.gap} />
-            <Field label="Health Cover (₹)">
-              <TextField
-                value={health.health_insurance_cover ? String(health.health_insurance_cover) : ""}
-                onChangeText={(v) => setField("health_insurance_cover", Number(v) || 0)}
-                keyboardType="decimal-pad"
-              />
-            </Field>
-          </>
-        )}
-        <View style={styles.gap} />
-        <Field label="Emergency Fund (months of expenses)">
-          <TextField
-            value={health.emergency_fund_months ? String(health.emergency_fund_months) : ""}
-            onChangeText={(v) => setField("emergency_fund_months", Number(v) || 0)}
-            keyboardType="decimal-pad"
-          />
-        </Field>
-        <View style={styles.gap} />
-        <Field label="Monthly Expenses (₹)">
-          <TextField
-            value={health.monthly_expenses ? String(health.monthly_expenses) : ""}
-            onChangeText={(v) => setField("monthly_expenses", Number(v) || 0)}
-            keyboardType="decimal-pad"
-          />
-        </Field>
+        </View>
+        <View style={styles.dims}>
+          {check.dimensions.map((d) => (
+            <View key={d.key}>
+              <View style={styles.dimHead}>
+                <Text style={[styles.dimLabel, { color: t.ink }]}>{d.label}</Text>
+                <Text mono style={[styles.dimScore, { color: d.status === "strong" ? t.positive : d.status === "fair" ? t.accent : t.negative }]}>{d.score}</Text>
+              </View>
+              <Bar score={d.score} />
+              <Text style={[styles.small, { color: t.inkFaint }]}>{d.detail}</Text>
+            </View>
+          ))}
+        </View>
       </GlassCard>
 
-      <Text style={[styles.note, { color: t.inkFaint }]}>
-        Estimated monthly income (last 6 months): {formatINR(Math.round(monthlyIncome))}
-      </Text>
+      <Essential Icon={Shield} title="Term Insurance" hint="Recommended: 10x annual income" score={termScore}>
+        <Toggle label="I have term insurance" value={health.has_term_insurance} onValueChange={(v) => set({ has_term_insurance: v })} />
+        {health.has_term_insurance && (
+          <Field label={`Cover amount (${symbol})`} hint={idealTerm > 0 ? `Ideal: ${formatCompact(idealTerm)} (10x your estimated income)` : undefined}>
+            <NumberInput value={convert(health.term_insurance_cover)} onChange={(n) => set({ term_insurance_cover: toINR(n, currency) })} placeholder="e.g. 10000000" />
+          </Field>
+        )}
+      </Essential>
 
-      <GlassButton label="Save Health Check" variant="primary" fullWidth loading={saving} onPress={saveHealth} />
-      <View style={styles.bottomGap} />
+      <Essential Icon={Heart} title="Health Insurance" hint={`Min ${formatCompact(500000)} or 50% of annual income`} score={healthScore}>
+        <Toggle label="I have health insurance" value={health.has_health_insurance} onValueChange={(v) => set({ has_health_insurance: v })} />
+        {health.has_health_insurance && (
+          <Field label={`Cover amount (${symbol})`}>
+            <NumberInput value={convert(health.health_insurance_cover)} onChange={(n) => set({ health_insurance_cover: toINR(n, currency) })} placeholder="e.g. 500000" />
+          </Field>
+        )}
+      </Essential>
+
+      <Essential Icon={TriangleAlert} title="Emergency Fund" hint={`Recommended: ${EMERGENCY_FUND_TARGET_MONTHS} months of expenses`} score={emergencyScore}>
+        <Field label={`Monthly expenses (${symbol})`}>
+          <NumberInput value={convert(health.monthly_expenses)} onChange={(n) => set({ monthly_expenses: toINR(n, currency) })} placeholder="e.g. 50000" />
+        </Field>
+        {derived ? (
+          <View style={styles.dimHead}>
+            <Text style={[styles.dimLabel, { color: t.ink }]}>Months saved (from Cash &amp; Bank)</Text>
+            <Text style={[styles.dimLabel, { color: t.ink }]}>{Math.round(fund.months * 10) / 10}</Text>
+          </View>
+        ) : (
+          <Field label="Months saved">
+            <NumberInput value={health.emergency_fund_months} onChange={(n) => set({ emergency_fund_months: n })} placeholder="e.g. 3" />
+          </Field>
+        )}
+        {need > 0 && (
+          <View style={styles.info}>
+            <Info size={13} color={t.inkFaint} style={styles.infoIcon} />
+            <Text style={[styles.small, styles.flex, { color: t.inkFaint }]}>
+              {derived ? `Cash & bank ${formatCompact(fund.cashAndBank)} ÷ ${formatCompact(need)}/month${health.monthly_expenses ? "" : " (6-month average)"}. ` : ""}
+              You need {formatCompact(need * EMERGENCY_FUND_TARGET_MONTHS)} for {EMERGENCY_FUND_TARGET_MONTHS} months.
+            </Text>
+          </View>
+        )}
+      </Essential>
+
+      <GlassButton label="Save Health Check" variant="primary" fullWidth loading={insert.isPending || update.isPending} onPress={save} />
+
+      {actions.length > 0 && (
+        <GlassCard padding={20}>
+          <Text style={[styles.cardTitle, { color: t.ink }]}>Top actions to raise your score</Text>
+          {actions.map((a) => bullet(a.key, <><Text style={{ color: t.ink, fontWeight: "500" }}>{a.label}:</Text> {a.action}</>))}
+        </GlassCard>
+      )}
+      {advice.length > 0 && (
+        <GlassCard padding={20}>
+          <Text style={[styles.cardTitle, { color: t.ink }]}>Recommendations</Text>
+          {advice.map((x) => bullet(x, x))}
+        </GlassCard>
+      )}
     </Screen>
   )
 }
 
 const styles = StyleSheet.create({
-  scoreLabel: { fontSize: 13, fontWeight: "500" },
-  scoreRow: { flexDirection: "row", alignItems: "flex-end", gap: 4, marginTop: 2 },
-  score: { fontSize: 48, fontWeight: "800", letterSpacing: -1.5 },
-  scoreMax: { fontSize: 18, fontWeight: "600", marginBottom: 8 },
-  grade: { fontSize: 15, fontWeight: "700", marginTop: 2 },
-  dimHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  dimLeft: { flexDirection: "row", alignItems: "center", gap: 8, flex: 1 },
-  dot: { width: 9, height: 9, borderRadius: 5 },
-  dimLabel: { fontSize: 15, fontWeight: "600" },
-  dimScore: { fontSize: 15, fontWeight: "800" },
-  dimDetail: { fontSize: 13, marginTop: 6, lineHeight: 18 },
-  dimAction: { fontSize: 12, marginTop: 4, lineHeight: 17 },
-  sectionTitle: { fontSize: 17, fontWeight: "700", marginTop: 8 },
-  gap: { height: 14 },
-  note: { fontSize: 12, textAlign: "center" },
-  bottomGap: { height: 8 },
+  flex: { flex: 1 },
+  hero: { flexDirection: "row", alignItems: "center", gap: 18 },
+  gauge: { width: 112, height: 112 },
+  rotated: { transform: [{ rotate: "-90deg" }] },
+  gaugeText: { ...StyleSheet.absoluteFill as object, alignItems: "center", justifyContent: "center" },
+  score: { fontSize: 30, letterSpacing: -0.8 },
+  of: { fontSize: 10 },
+  label: { fontSize: 11, letterSpacing: 0.9 },
+  grade: { fontSize: 24, fontWeight: "600", letterSpacing: -0.4, marginVertical: 2 },
+  small: { fontSize: 12, lineHeight: 17 },
+  dims: { marginTop: 20, gap: 14 },
+  dimHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  dimLabel: { fontSize: 14, fontWeight: "500" },
+  dimScore: { fontSize: 13 },
+  track: { height: 6, borderRadius: 3, overflow: "hidden", marginTop: 6, marginBottom: 5 },
+  fill: { height: 6, borderRadius: 3 },
+  essHead: { flexDirection: "row", alignItems: "center", gap: 14 },
+  essTitle: { fontSize: 15, fontWeight: "600" },
+  essBody: { marginTop: 14, gap: 12 },
+  info: { flexDirection: "row", gap: 6 },
+  infoIcon: { marginTop: 2 },
+  cardTitle: { fontSize: 16, fontWeight: "600", marginBottom: 6 },
+  bulletRow: { flexDirection: "row", gap: 8, marginTop: 8 },
+  bulletText: { flex: 1, fontSize: 14, lineHeight: 20 },
 })
