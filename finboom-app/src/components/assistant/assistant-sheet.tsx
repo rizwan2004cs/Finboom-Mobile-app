@@ -2,14 +2,16 @@
 // Undo on each receipt. Full-height sheet with the keyboard handled.
 
 import { useEffect, useRef, useState } from "react"
-import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TextInput, View } from "react-native"
+import { ActivityIndicator, Modal, ScrollView, StyleSheet, TextInput, View } from "react-native"
 import { Text } from "@/components/ui/text"
 import { Pressable } from "@/components/ui/pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import * as Haptics from "expo-haptics"
 import { ArrowUp, History, Plus, Sparkles, Undo2, X } from "lucide-react-native"
 import { SectionMarker } from "@/components/blog/section-marker"
+import { useKeyboardOpen } from "@/hooks/use-keyboard-open"
 import { useTheme } from "@/theme"
+import { KeyboardAvoider } from "@/components/ui/keyboard-avoider"
 import { useAssistant, type ChatMessage } from "@/providers/assistant-context"
 
 const SUGGESTIONS = [
@@ -27,6 +29,7 @@ export function AssistantSheet() {
   const tops = useRef<Record<string, number>>({})
   const track = useRef<((y: number) => void) | null>(null)
   const [input, setInput] = useState("")
+  const typing = useKeyboardOpen()
   const scroll = useRef<ScrollView>(null)
   const visible = messages.filter((m) => !m.hidden)
   // From three questions on, the edge marker jumps between them.
@@ -35,7 +38,7 @@ export function AssistantSheet() {
   useEffect(() => {
     const id = setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 60)
     return () => clearTimeout(id)
-  }, [visible.length, pending, busy])
+  }, [visible.length, pending, busy, typing])
 
   const submit = (text: string) => {
     if (!text.trim() || busy) return
@@ -74,9 +77,8 @@ export function AssistantSheet() {
   }
 
   return (
-    <Modal visible animationType="slide" onRequestClose={close}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+    <Modal visible animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
+      <KeyboardAvoider
         style={[styles.screen, { backgroundColor: t.canvas, paddingTop: insets.top }]}
       >
         <View style={[styles.header, { borderBottomColor: t.border }]}>
@@ -170,7 +172,7 @@ export function AssistantSheet() {
         {!history && turns.length >= 3 && <SectionMarker sections={turns} tops={tops} track={track} onJump={(y) => scroll.current?.scrollTo({ y, animated: true })} />}
         </View>
 
-        <View style={[styles.inputRow, { borderTopColor: t.border, paddingBottom: insets.bottom + 10 }]}>
+        <View style={[styles.inputRow, { borderTopColor: t.border, paddingBottom: (typing ? 0 : insets.bottom) + 10 }]}>
           <TextInput
             value={input}
             onChangeText={setInput}
@@ -192,7 +194,7 @@ export function AssistantSheet() {
             <ArrowUp size={18} color={input.trim() && !busy ? t.canvas : t.inkFaint} strokeWidth={2.5} />
           </Pressable>
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </Modal>
   )
 }

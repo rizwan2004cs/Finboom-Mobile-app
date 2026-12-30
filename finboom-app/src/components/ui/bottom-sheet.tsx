@@ -4,11 +4,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import {
-  AccessibilityInfo, Animated, Easing, KeyboardAvoidingView, Modal, PanResponder, Platform, Pressable, StyleSheet, View,
+  AccessibilityInfo, Animated, Easing, Modal, PanResponder, Pressable, StyleSheet, View,
   useWindowDimensions,
 } from "react-native"
 import { X } from "lucide-react-native"
 import { MOTION, useTheme } from "@/theme"
+import { KeyboardAvoider } from "@/components/ui/keyboard-avoider"
 import { Text } from "@/components/ui/text"
 
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
@@ -75,7 +76,7 @@ export function BottomSheet({ visible, onClose, title, actions, background, chil
       <Animated.View style={[StyleSheet.absoluteFill, styles.backdrop, { opacity: progress }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={dismiss} accessibilityLabel="Close" />
       </Animated.View>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : "height"} style={styles.host} pointerEvents="box-none">
+      <KeyboardAvoider style={styles.host} pointerEvents="box-none">
         <Animated.View
           style={[styles.sheet, { backgroundColor: background ?? t.canvas, borderColor: t.border, opacity: reduced ? progress : 1, transform: [{ translateY: slide }] }]}
         >
@@ -93,7 +94,7 @@ export function BottomSheet({ visible, onClose, title, actions, background, chil
           </View>
           {children}
         </Animated.View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
     </Modal>
   )
 }
