@@ -11,9 +11,12 @@ import { DateInput, Field, TextField, Segmented, Dropdown } from "@/components/u
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { useCurrency } from "@/hooks/use-currency"
+import { useToast } from "@/components/toast"
 import { useOfflineQuery } from "@/hooks/use-offline-query"
-import { useInsertMutation, useUpdateMutation, useDeleteMutation } from "@/hooks/use-offline-mutation"
-import { insertRow } from "@/lib/offline"
+import { useInsertMutation, useUpdateMutation } from "@/hooks/use-offline-mutation"
+import { useQueryClient } from "@tanstack/react-query"
+import { deleteRow, fetchTable, insertRow, updateRow } from "@/lib/offline"
+import { deleteTransactionWithLinks } from "@/lib/finance/delete-transaction"
 import { CREDIT_CARD_BILL_CATEGORY, EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/lib/constants"
 import { isCreditCard } from "@/lib/finance/accounts"
 import {
@@ -22,7 +25,7 @@ import {
   selectableAccounts,
 } from "@/lib/accounts/transaction-account"
 import { TRANSFER_CATEGORY, ADJUSTMENT_CATEGORY } from "@/lib/constants"
-import type { Account, Transaction, Party } from "@/lib/types"
+import type { Account, PartyTransaction, Transaction, Party } from "@/lib/types"
 
 type TxType = "income" | "expense"
 
@@ -40,7 +43,12 @@ export function TransactionForm({
   const { symbol } = useCurrency()
   const insert = useInsertMutation<Transaction>("transactions", { successMessage: "Transaction added" })
   const update = useUpdateMutation<Transaction>("transactions", { successMessage: "Transaction updated" })
-  const del = useDeleteMutation("transactions", { successMessage: "Transaction deleted" })
+  const qc = useQueryClient()
+  const toast = useToast()
+  // Track, Parties and Home all show party entries, so they must reload with the transaction.
+  const refreshLinked = () => {
+    for (const key of ["transactions", "party_transactions", "sip_payments"]) qc.invalidateQueries({ queryKey: [key] })
+  }
 
   const { data: parties = [] } = useOfflineQuery<Party>("parties", user?.id, {
     order: { column: "name", ascending: true },
@@ -125,7 +133,7 @@ export function TransactionForm({
     setError(null)
 
     if (editing) {
-      await update.mutateAsync({
+      const res = await update.mutateAsync({
         id: editing.id,
         data: {
           type,
@@ -136,6 +144,16 @@ export function TransactionForm({
           ...(isMovement ? {} : { account_id: validAccountId || null }),
         },
       })
+      // Keep the linked party entry on the same amount and date, or remove it if the direction flipped.
+      if (!res.error && !isMovement) {
+        const linked = (await fetchTable<PartyTransaction>("party_transactions", user.id)).filter((p) => p.linked_transaction_id === editing.id)
+        for (const p of linked) {
+          const expected = p.type === "borrowed" || p.type === "received_back" ? "income" : "expense"
+          if (type !== expected) await deleteRow("party_transactions", p.id)
+          else await updateRow("party_transactions", p.id, { amount: amt, date })
+        }
+        if (linked.length) refreshLinked()
+      }
     } else {
       const res = await insert.mutateAsync({
         user_id: user.id,
@@ -160,6 +178,7 @@ export function TransactionForm({
           notes: description || null,
           linked_transaction_id: res.data.id,
         })
+        refreshLinked()
       }
     }
     // Remember the account for the next entry on this profile ("" forgets it).
@@ -180,7 +199,13 @@ export function TransactionForm({
       submitDisabled={!amount}
       error={error}
       onSubmit={onSubmit}
-      onDelete={editing ? async () => { await del.mutateAsync(editing.id); onClose() } : undefined}
+      onDelete={editing ? async () => {
+        const { error: failed } = await deleteTransactionWithLinks(user!.id, editing)
+        refreshLinked()
+        if (failed) return
+        toast.success("Transaction deleted")
+        onClose()
+      } : undefined}
     >
       <Segmented<TxType>
         options={[

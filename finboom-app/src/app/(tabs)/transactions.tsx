@@ -22,6 +22,7 @@ import { Text } from "@/components/ui/text"
 import { useTheme } from "@/theme"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
+import { formatDay } from "@/lib/calendar"
 import { useOfflineQuery } from "@/hooks/use-offline-query"
 import { useOffline } from "@/providers/offline-provider"
 import { useCurrency } from "@/hooks/use-currency"
@@ -86,7 +87,10 @@ export default function TransactionsScreen() {
   const accountById = useMemo(() => new Map(accounts.map((a) => [a.id, a])), [accounts])
   const partyByTx = useMemo(() => {
     const names = new Map(parties.map((x) => [x.id, x.name]))
-    return new Map(partyTx.filter((x) => x.linked_transaction_id).map((x) => [x.linked_transaction_id!, names.get(x.party_id) ?? "Party"]))
+    return new Map(partyTx.filter((x) => x.linked_transaction_id).map((x) => {
+      const due = x.due_date ? ` · Due ${formatDay(x.due_date)}` : ""
+      return [x.linked_transaction_id!, `${names.get(x.party_id) ?? "Party"}${due}`]
+    }))
   }, [parties, partyTx])
 
   const byAccount = accountId === "all" ? transactions : transactions.filter((x) => (accountId === "none" ? !x.account_id : x.account_id === accountId))
