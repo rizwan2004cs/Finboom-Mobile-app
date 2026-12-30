@@ -3,7 +3,7 @@
 // <SignIn/> component, which has no React Native equivalent.
 
 import { useState, useEffect, useCallback } from "react"
-import { View, TextInput, StyleSheet, KeyboardAvoidingView, Platform } from "react-native"
+import { View, TextInput, StyleSheet } from "react-native"
 import { Text } from "@/components/ui/text"
 import { Pressable } from "@/components/ui/pressable"
 import { useSignIn, useSignUp, useSSO } from "@clerk/clerk-expo"
@@ -13,6 +13,7 @@ import { BrandLoader } from "@/components/brand-loader"
 import { GlassCard } from "@/components/ui/glass-card"
 import { GlassButton } from "@/components/ui/glass-button"
 import { useTheme } from "@/theme"
+import { KeyboardAvoider } from "@/components/ui/keyboard-avoider"
 
 WebBrowser.maybeCompleteAuthSession()
 
@@ -119,8 +120,7 @@ export default function LoginScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: t.canvas }]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      <KeyboardAvoider
         style={styles.center}
       >
         <View style={styles.inner}>
@@ -209,7 +209,7 @@ export default function LoginScreen() {
             </Pressable>
           )}
         </View>
-      </KeyboardAvoidingView>
+      </KeyboardAvoider>
       {withGoogle && <BrandLoader overlay />}
     </View>
   )

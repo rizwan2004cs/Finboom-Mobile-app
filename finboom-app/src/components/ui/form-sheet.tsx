@@ -4,6 +4,7 @@
 import type { ReactNode } from "react"
 import { ScrollView, StyleSheet, View } from "react-native"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { useKeyboardOpen } from "@/hooks/use-keyboard-open"
 import { useTheme } from "@/theme"
 import { BottomSheet } from "@/components/ui/bottom-sheet"
 import { GlassButton } from "@/components/ui/glass-button"
@@ -24,13 +25,14 @@ export function FormSheet({ visible, onClose, title, children, onSubmit, submitL
 }) {
   const t = useTheme()
   const insets = useSafeAreaInsets()
+  const typing = useKeyboardOpen()
   return (
     <BottomSheet visible={visible} onClose={onClose} title={title}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>
       {error ? <Text style={[styles.error, { color: t.negative }]} accessibilityRole="alert">{error}</Text> : null}
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 12, borderTopColor: t.border }]}>
+      <View style={[styles.footer, { paddingBottom: (typing ? 0 : insets.bottom) + 12, borderTopColor: t.border }]}>
         {onDelete && <GlassButton label="Delete" variant="destructive" onPress={onDelete} />}
         <GlassButton label={submitLabel} variant="primary" loading={submitting} disabled={submitDisabled} onPress={onSubmit} style={styles.submit} />
       </View>

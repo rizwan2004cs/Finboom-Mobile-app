@@ -4,6 +4,7 @@ import { cloneElement, useEffect, useState, type ReactNode, type Ref } from "rea
 import { ScrollView, StyleSheet, View, type ScrollViewProps } from "react-native"
 import type { LucideIcon } from "lucide-react-native"
 import { RADIUS, useTheme } from "@/theme"
+import { KeyboardAvoider } from "@/components/ui/keyboard-avoider"
 import { Pressable } from "@/components/ui/pressable"
 import { ScreenSkeleton, type SkeletonKind } from "@/components/ui/skeleton"
 import { TopBar } from "./top-bar"
@@ -44,7 +45,7 @@ export function Screen({ title, subtitle, children, scroll = true, right, home, 
     <View style={[styles.root, { backgroundColor: t.canvas }]}>
       <TopBar page={home ? undefined : { title, subtitle, right, loading }} />
       {scroll ? (
-        <View style={styles.flex}>
+        <KeyboardAvoider style={styles.flex}>
         <ScrollView
           ref={scrollRef}
           onScroll={onScrollY && ((e) => onScrollY(e.nativeEvent.contentOffset.y))}
@@ -57,7 +58,7 @@ export function Screen({ title, subtitle, children, scroll = true, right, home, 
           {loading ? <ScreenSkeleton kind={skeleton} /> : children}
         </ScrollView>
         {overlay}
-        </View>
+        </KeyboardAvoider>
       ) : (
         <View style={styles.flex}>{loading ? <ScreenSkeleton kind={skeleton} /> : children}</View>
       )}
