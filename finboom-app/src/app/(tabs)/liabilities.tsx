@@ -1,23 +1,25 @@
-// Liabilities list with full CRUD: tap a row to edit, FAB to add.
+// Loans, laid out like the website's Liabilities page: heading with +, four summary cards, one card per loan
+// with its repayment progress.
 
 import { useState } from "react"
-import { View, Text, StyleSheet, RefreshControl, Pressable } from "react-native"
-import { CreditCard } from "lucide-react-native"
-import { Screen } from "@/components/screen"
-import { GlassCard } from "@/components/ui/glass-card"
-import { EmptyState } from "@/components/ui/empty-state"
-import { Fab } from "@/components/ui/fab"
+import { Alert, RefreshControl, StyleSheet, View } from "react-native"
+import { CreditCard, Plus } from "lucide-react-native"
+import { CategoryIcon } from "@/components/category-icon"
+import { HeadingButton, Screen } from "@/components/screen"
+import { LoanInsights } from "@/components/loan-insights"
 import { LiabilityForm } from "@/components/forms/liability-form"
+import { EmptyState } from "@/components/ui/empty-state"
+import { ItemCard, StatCard, StatRow } from "@/components/ui/item-card"
 import { useTheme } from "@/theme"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { useOfflineQuery } from "@/hooks/use-offline-query"
+import { useDeleteMutation } from "@/hooks/use-offline-mutation"
 import { useOffline } from "@/providers/offline-provider"
 import { useCurrency } from "@/hooks/use-currency"
 import { LIABILITY_TYPES } from "@/lib/constants"
-import type { Liability } from "@/lib/types"
-
-const TYPE_LABEL = Object.fromEntries(LIABILITY_TYPES.map((l) => [l.id, l.label]))
+import { summarizeCards } from "@/lib/finance/accounts"
+import type { Account, Liability, Transaction } from "@/lib/types"
 
 export default function LiabilitiesScreen() {
   const t = useTheme()
@@ -33,11 +35,15 @@ export default function LiabilitiesScreen() {
     ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }]
     : undefined
 
-  const { data: liabilities = [] } = useOfflineQuery<Liability>("liabilities", user?.id, {
+  const { data: liabilities = [], isPending: liabilitiesPending } = useOfflineQuery<Liability>("liabilities", user?.id, {
     filters,
     enabled: !!activeProfile,
     order: { column: "outstanding_amount", ascending: false },
   })
+
+  const { data: accounts = [], isPending: accountsPending } = useOfflineQuery<Account>("accounts", user?.id, { filters, enabled: !!activeProfile })
+  const { data: transactions = [], isPending: transactionsPending } = useOfflineQuery<Transaction>("transactions", user?.id, { filters, enabled: !!activeProfile })
+  const del = useDeleteMutation("liabilities", { successMessage: "Liability deleted" })
 
   const total = liabilities.reduce((sum, l) => sum + (Number(l.outstanding_amount) || 0), 0)
 
@@ -50,51 +56,61 @@ export default function LiabilitiesScreen() {
     setFormOpen(true)
   }
 
+  const emi = liabilities.reduce((x, l) => x + (Number(l.emi_amount) || 0), 0)
+  const original = liabilities.reduce((x, l) => x + (Number(l.original_amount) || 0), 0)
+  const { cards, totalOutstanding: cardDues } = summarizeCards(accounts, transactions)
+  const confirmDelete = (l: Liability) =>
+    Alert.alert("Delete this liability?", l.name, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => del.mutate(l.id) },
+    ])
+
   return (
     <>
       <Screen
+        loading={liabilitiesPending || accountsPending || transactionsPending} skeleton="stats"
         title="Liabilities"
-        refreshControl={
-          <RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />
-        }
+        subtitle={`${liabilities.length} active loan${liabilities.length === 1 ? "" : "s"}${cards.length ? ` · ${cards.length} card${cards.length === 1 ? "" : "s"}` : ""}`}
+        right={<HeadingButton Icon={Plus} label="Add loan" primary onPress={openAdd} />}
+        refreshControl={<RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />}
       >
-        <GlassCard elevated>
-          <Text style={[styles.totalLabel, { color: t.inkMuted }]}>Total Owed</Text>
-          <Text style={[styles.totalValue, { color: t.negative }]}>{formatCompact(total)}</Text>
-        </GlassCard>
+        <StatRow>
+          <StatCard label="Loans outstanding" value={formatCompact(total)} />
+          <StatCard label="Card dues" value={formatCompact(cardDues)} />
+        </StatRow>
+        <StatRow>
+          <StatCard label="Monthly EMI" value={formatCompact(emi)} />
+          <StatCard label="Paid off" value={formatCompact(Math.max(0, original - total))} />
+        </StatRow>
+
+        <LoanInsights liabilities={liabilities} transactions={transactions} />
 
         {liabilities.length === 0 ? (
-          <EmptyState icon={CreditCard} title="No liabilities" subtitle="Track loans, mortgages, and credit balances here." />
+          <EmptyState icon={CreditCard} title="No liabilities" subtitle="Track your loans and EMIs" />
         ) : (
-          liabilities.map((l) => {
-            const progress = Number(l.original_amount) > 0
-              ? ((Number(l.original_amount) - Number(l.outstanding_amount)) / Number(l.original_amount)) * 100
-              : 0
-            return (
-              <Pressable key={l.id} onPress={() => openEdit(l)}>
-                <GlassCard padding={16}>
-                  <View style={styles.row}>
-                    <View style={styles.rowLeft}>
-                      <Text style={[styles.name, { color: t.ink }]} numberOfLines={1}>{l.name}</Text>
-                      <Text style={[styles.meta, { color: t.inkMuted }]}>
-                        {TYPE_LABEL[l.liability_type] ?? l.liability_type}
-                        {l.interest_rate ? ` · ${Number(l.interest_rate)}% p.a.` : ""}
-                      </Text>
-                    </View>
-                    <Text style={[styles.value, { color: t.negative }]}>{formatCompact(Number(l.outstanding_amount) || 0)}</Text>
+          <View style={styles.list}>
+            {liabilities.map((l) => {
+              const type = LIABILITY_TYPES.find((x) => x.id === l.liability_type)
+              const paid = Number(l.original_amount) > 0 ? ((Number(l.original_amount) - Number(l.outstanding_amount)) / Number(l.original_amount)) * 100 : 0
+              return (
+                <ItemCard
+                  key={l.id}
+                  icon={<CategoryIcon name={type?.icon} color={t.ink} />}
+                  title={l.name}
+                  details={[{ text: type?.label ?? l.liability_type }, { text: `${Number(l.interest_rate) || 0}% p.a.${l.emi_amount ? ` · ${formatCompact(Number(l.emi_amount))}/mo` : ""}` }]}
+                  value={formatCompact(Number(l.outstanding_amount) || 0)}
+                  onEdit={() => openEdit(l)}
+                  onDelete={() => confirmDelete(l)}
+                >
+                  <View style={[styles.track, { backgroundColor: t.sunken }]}>
+                    <View style={[styles.fill, { width: `${Math.max(0, Math.min(100, paid))}%`, backgroundColor: t.ink }]} />
                   </View>
-                  {progress > 0 && (
-                    <View style={[styles.track, { backgroundColor: t.glass }]}>
-                      <View style={[styles.fill, { width: `${Math.min(100, progress)}%`, backgroundColor: t.positive }]} />
-                    </View>
-                  )}
-                </GlassCard>
-              </Pressable>
-            )
-          })
+                </ItemCard>
+              )
+            })}
+          </View>
         )}
       </Screen>
-      <Fab onPress={openAdd} />
       {formOpen && (
         <LiabilityForm
           key={editing?.id ?? "new"}
@@ -108,13 +124,7 @@ export default function LiabilitiesScreen() {
 }
 
 const styles = StyleSheet.create({
-  totalLabel: { fontSize: 13, fontWeight: "500" },
-  totalValue: { fontSize: 28, fontWeight: "800", letterSpacing: -0.6, marginTop: 2 },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  rowLeft: { flex: 1, gap: 2 },
-  name: { fontSize: 15, fontWeight: "600" },
-  meta: { fontSize: 12 },
-  value: { fontSize: 15, fontWeight: "700" },
+  list: { gap: 8 },
   track: { height: 6, borderRadius: 3, overflow: "hidden", marginTop: 12 },
   fill: { height: 6, borderRadius: 3 },
 })

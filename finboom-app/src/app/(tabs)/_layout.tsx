@@ -4,6 +4,8 @@ import { CustomTabBar } from "@/components/tab-bar"
 export default function TabsLayout() {
   return (
     <Tabs
+      // Every screen is a sibling tab, so Back must retrace the real path (the default jumps to Home).
+      backBehavior="fullHistory"
       tabBar={(props) => <CustomTabBar {...props} />}
       screenOptions={{ headerShown: false }}
     >

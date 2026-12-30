@@ -133,18 +133,14 @@ export function CurrencyProvider({ children }: { children: ReactNode }) {
   const currencyInfo = CURRENCIES.find((c) => c.code === currency) || CURRENCIES[0]
   const symbol = currencyInfo.symbol
 
+  // The website shows full figures everywhere an amount appears (DESIGN.md: never truncate a rupee
+  // figure), so "compact" is now just an alias of the full format, kept so call sites don't change.
   const formatCompact = useCallback(
     (amount: number) => {
       const converted = amount * rate
       if (currency === "INR") {
-        if (converted >= 10000000) return `${symbol}${(converted / 10000000).toFixed(2)} Cr`
-        if (converted >= 100000) return `${symbol}${(converted / 100000).toFixed(2)} L`
-        if (converted >= 1000) return `${symbol}${(converted / 1000).toFixed(1)}K`
-        return `${symbol}${converted.toLocaleString("en-IN")}`
+        return `${symbol}${converted.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
       }
-      if (Math.abs(converted) >= 1_000_000_000) return `${symbol}${(converted / 1_000_000_000).toFixed(2)}B`
-      if (Math.abs(converted) >= 1_000_000) return `${symbol}${(converted / 1_000_000).toFixed(2)}M`
-      if (Math.abs(converted) >= 1_000) return `${symbol}${(converted / 1_000).toFixed(1)}K`
       return `${symbol}${converted.toLocaleString("en-US", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
     },
     [rate, currency, symbol]

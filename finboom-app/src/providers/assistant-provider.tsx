@@ -3,21 +3,21 @@
 // read-only lookup the model asks for, open a page on request, and for anything that changes data show
 // a confirmation card first.
 
-import { useCallback, useRef, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { router } from "expo-router"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import * as Crypto from "expo-crypto"
-import { useAuth as useClerkAuth } from "@clerk/clerk-expo"
 import { useQueryClient } from "@tanstack/react-query"
-import { useUser } from "@/hooks/use-auth"
+import { useApiToken, useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { fetchTable } from "@/lib/offline"
-import { lastAccountKey, resolveRememberedAccount } from "@/lib/accounts/transaction-account"
+import { preferredAccount } from "@/lib/default-account"
 import { todayLocalISO } from "@/lib/accounts/account-actions"
 import { createFailureBreaker } from "@/lib/assistant/breaker"
 import { askAssistant } from "@/lib/assistant/client"
 import { buildAssistantContext, runAssistantQuery, type AssistantData } from "@/lib/assistant/context"
 import { executeAssistantAction, undoAssistantAction, type PendingAction } from "@/lib/assistant/execute"
+import { loadSessions, saveSession, type ChatSession } from "@/lib/assistant/sessions"
 import { appRouteFor } from "@/lib/assistant/app-routes"
 import type {
   Account, Asset, Budget, Party, PartyTransaction, Sip, SipPayment, Transaction,
@@ -32,12 +32,32 @@ const uuid = () => Crypto.randomUUID()
 export function AssistantProvider({ children }: { children: ReactNode }) {
   const { user } = useUser()
   const { activeProfile } = useProfile()
-  const { getToken } = useClerkAuth()
+  const { getToken } = useApiToken()
   const qc = useQueryClient()
   const [isOpen, setOpen] = useState(false)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [pending, setPending] = useState<PendingAction | null>(null)
   const [busy, setBusy] = useState(false)
+  const [sessions, setSessions] = useState<ChatSession[]>([])
+  const [sessionId, setSessionId] = useState(uuid)
+  const uid = user?.id
+  const profileId = activeProfile?.id
+
+  // Each profile has its own chats: switching starts a fresh one and loads that profile's list.
+  useEffect(() => {
+    let stale = false
+    setMessages([])
+    setPending(null)
+    setSessionId(uuid())
+    setSessions([])
+    if (uid && profileId) loadSessions(uid, profileId).then((list) => { if (!stale) setSessions(list) })
+    return () => { stale = true }
+  }, [uid, profileId])
+  // Runs only when the messages change, so a profile switch can never file this chat under the other profile.
+  useEffect(() => {
+    if (uid && profileId && messages.length) saveSession(uid, profileId, sessionId, messages).then(setSessions)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages])
   const breaker = useRef(createFailureBreaker())
 
   const loadData = useCallback(async (): Promise<{ data: AssistantData; defaultAccountId: string }> => {
@@ -53,8 +73,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       fetchTable<Sip>("sips", uid),
       fetchTable<SipPayment>("sip_payments", uid),
     ])
-    const remembered = await AsyncStorage.getItem(lastAccountKey(pid)).catch(() => null)
-    const defaultAccountId = resolveRememberedAccount(remembered, accounts.filter((a) => a.profile_id === pid), "expense")
+    const defaultAccountId = await preferredAccount(pid, accounts.filter((a) => a.profile_id === pid), "expense")
     return { data: { accounts, parties, assets, budgets, transactions, partyTransactions, sips, sipPayments }, defaultAccountId }
   }, [user, activeProfile])
 
@@ -125,7 +144,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     setBusy(true)
     const kind = pending.kind
     try {
-      const { receipt, undo } = await executeAssistantAction(pending, { userId: user.id, profileId: activeProfile.id })
+      const { receipt, undo } = await executeAssistantAction(pending, { userId: user.id, profileId: activeProfile.id, getToken })
       breaker.current.recordSuccess(kind)
       setPending(null)
       setMessages((prev) => [...prev, { id: uuid(), role: "assistant", content: receipt, receipt, undo }])
@@ -148,21 +167,23 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     } finally {
       setBusy(false)
     }
-  }, [pending, busy, user, activeProfile, qc])
+  }, [pending, busy, user, activeProfile, qc, getToken])
 
   const undo = useCallback(
     async (msg: ChatMessage) => {
       if (!msg.undo || msg.undone || busy) return
       setBusy(true)
       try {
-        await undoAssistantAction(msg.undo)
+        await undoAssistantAction(msg.undo, getToken)
         setMessages((prev) => prev.map((m) => (m.id === msg.id ? { ...m, undone: true } : m)))
         qc.invalidateQueries()
+      } catch (err) {
+        setMessages((prev) => [...prev, { id: uuid(), role: "assistant", content: `Couldn't undo that: ${err instanceof Error ? err.message : "unknown error"}` }])
       } finally {
         setBusy(false)
       }
     },
-    [busy, qc],
+    [busy, qc, getToken],
   )
 
   const value: AssistantValue = {
@@ -176,7 +197,14 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
     confirm,
     cancelPending: () => setPending(null),
     undo,
+    sessions: sessions.filter((s) => s.id !== sessionId),
+    openSession: (s) => {
+      setSessionId(s.id)
+      setMessages(s.messages)
+      setPending(null)
+    },
     newChat: () => {
+      setSessionId(uuid())
       setMessages([])
       setPending(null)
     },

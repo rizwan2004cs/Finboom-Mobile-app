@@ -16,7 +16,7 @@ const ROUTES: Record<string, string | null> = {
   "/dashboard/profiles": "/profiles",
   "/dashboard/settings": "/settings",
   "/dashboard/calculators": "/tools",
-  "/dashboard/blog": null,
+  "/dashboard/blog": "/blog",
   "/dashboard/features": null,
 }
 

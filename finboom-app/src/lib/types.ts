@@ -124,6 +124,16 @@ export interface SipPayment {
   updated_at: string
 }
 
+export interface FeatureIdea {
+  id: string
+  user_id: string
+  title: string
+  description?: string | null
+  status: "idea" | "planned" | "done"
+  created_at: string
+  updated_at: string
+}
+
 export interface Snapshot {
   id: string
   user_id: string
@@ -184,6 +194,8 @@ export interface PartyTransaction {
   due_date?: string
   notes?: string
   linked_transaction_id?: string
+  /** On a repayment: the lent/borrowed entry it settles. Empty = newest open entry first. */
+  settles_transaction_id?: string | null
   created_at: string
   party?: Party
 }

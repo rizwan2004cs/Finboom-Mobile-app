@@ -4,10 +4,12 @@
 // foreground-relock which only make sense on a native app.
 
 import { useCallback, useEffect, useRef, useState } from "react"
-import { View, Text, StyleSheet, AppState, type AppStateStatus } from "react-native"
-import { LinearGradient } from "expo-linear-gradient"
+import { View, StyleSheet, AppState, type AppStateStatus } from "react-native"
+import { Text } from "@/components/ui/text"
 import { Lock } from "lucide-react-native"
 import { useTheme } from "@/theme"
+import { BrandLoader } from "@/components/brand-loader"
+import { HideSplash } from "@/components/hide-splash"
 import { PinPad } from "@/components/security/pin-pad"
 import {
   hasPin,
@@ -158,21 +160,15 @@ export function PinLockGate({ children }: { children: React.ReactNode }) {
     [submit]
   )
 
-  if (!ready) return null
+  if (!ready) return <BrandLoader />
   if (!locked) return <>{children}</>
 
   const isLockedOut = lockedUntil > Date.now()
 
   return (
     <View style={styles.fill}>
-      <LinearGradient
-        colors={
-          t.scheme === "dark"
-            ? ["#0a0a0a", "#111113", "#0d0d0f"]
-            : ["#e8eaf0", "#f0eef5", "#eaf4f0"]
-        }
-        style={StyleSheet.absoluteFill}
-      />
+      <HideSplash />
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: t.canvas }]} />
       <View style={styles.center}>
         <View style={[styles.logo, { backgroundColor: t.glass, borderColor: t.border }]}>
           <Lock size={34} color={t.ink} />

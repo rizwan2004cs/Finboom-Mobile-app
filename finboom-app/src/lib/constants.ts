@@ -97,4 +97,9 @@ export const CURRENCIES = [
 // account balances but are not real income or spending. Same values as the website.
 export const TRANSFER_CATEGORY = 'transfer'
 export const ADJUSTMENT_CATEGORY = 'adjustment'
+
+export const ACCOUNT_MOVEMENT_CATEGORIES = [
+  { id: TRANSFER_CATEGORY, label: 'Transfer', icon: 'ArrowLeftRight' },
+  { id: ADJUSTMENT_CATEGORY, label: 'Balance Adjustment', icon: 'SlidersHorizontal' },
+] as const
 export const CREDIT_CARD_BILL_CATEGORY = 'credit_card_bill'

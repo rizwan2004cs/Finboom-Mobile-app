@@ -19,10 +19,16 @@ export function BudgetForm({
   visible,
   onClose,
   editing,
+  month: shownMonth,
+  taken = [],
 }: {
   visible: boolean
   onClose: () => void
   editing?: Budget | null
+  /** The month being viewed: new budgets land there. */
+  month: string
+  /** Categories that already have a budget that month. */
+  taken?: string[]
 }) {
   const { user } = useUser()
   const { activeProfile } = useProfile()
@@ -30,14 +36,15 @@ export function BudgetForm({
   const update = useUpdateMutation<Budget>("budgets", { successMessage: "Budget updated" })
   const del = useDeleteMutation("budgets", { successMessage: "Budget removed" })
 
-  const [category, setCategory] = useState(editing?.category ?? "groceries")
+  const [category, setCategory] = useState(editing?.category ?? CATEGORY_OPTIONS.find((c) => !taken.includes(c.id))?.id ?? "")
   const [amount, setAmount] = useState(editing?.amount?.toString() ?? "")
-  const [month, setMonth] = useState(editing?.month ?? currentMonthKey())
+  const month = editing?.month ?? shownMonth
+  const options = CATEGORY_OPTIONS.filter((c) => (editing ? c.id === editing.category : !taken.includes(c.id)))
 
   const submitting = insert.isPending || update.isPending
 
   const onSubmit = async () => {
-    if (!user || !activeProfile || !amount) return
+    if (!user || !activeProfile || !category || !(parseFloat(amount) > 0)) return
     const data = {
       user_id: user.id,
       profile_id: activeProfile.id,
@@ -57,18 +64,15 @@ export function BudgetForm({
       title={editing ? "Edit Budget" : "Add Budget"}
       submitLabel={editing ? "Update" : "Set Budget"}
       submitting={submitting}
-      submitDisabled={!amount}
+      submitDisabled={!category || !(parseFloat(amount) > 0)}
       onSubmit={onSubmit}
       onDelete={editing ? async () => { await del.mutateAsync(editing.id); onClose() } : undefined}
     >
       <Field label="Category">
-        <ChipGrid options={CATEGORY_OPTIONS} value={category} onChange={setCategory} />
+        <ChipGrid options={options} value={category} onChange={setCategory} />
       </Field>
       <Field label="Monthly Limit">
         <TextField value={amount} onChangeText={setAmount} placeholder="0" keyboardType="decimal-pad" />
-      </Field>
-      <Field label="Month" hint="Format: YYYY-MM">
-        <TextField value={month} onChangeText={setMonth} placeholder="2026-06" />
       </Field>
     </FormSheet>
   )

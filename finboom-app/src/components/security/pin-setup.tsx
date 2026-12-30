@@ -3,7 +3,9 @@
 // fingerprint switch.
 
 import { useEffect, useState } from "react"
-import { View, Text, Pressable, StyleSheet, Modal } from "react-native"
+import { View, StyleSheet, Modal } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { X } from "lucide-react-native"
 import { useTheme } from "@/theme"
@@ -196,7 +198,7 @@ const styles = StyleSheet.create({
   btn: {
     flex: 1,
     paddingVertical: 12,
-    borderRadius: 14,
+    borderRadius: 8,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
   },
@@ -207,8 +209,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
   },
   handleWrap: { alignItems: "center", paddingTop: 8 },
   handle: { width: 36, height: 4, borderRadius: 2, opacity: 0.5 },

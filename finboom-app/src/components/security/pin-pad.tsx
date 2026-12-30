@@ -2,7 +2,9 @@
 // four dot indicators above a 3x4 keypad (1-9, optional biometric key, 0,
 // backspace). Pure controlled component — parent owns the value + submit logic.
 
-import { View, Text, Pressable, StyleSheet } from "react-native"
+import { View, StyleSheet } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import * as Haptics from "expo-haptics"
 import { Delete, Fingerprint } from "lucide-react-native"
 import { useTheme } from "@/theme"

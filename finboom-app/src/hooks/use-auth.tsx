@@ -3,6 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage"
 import NetInfo from "@react-native-community/netinfo"
 import { useUser as useClerkUser, useAuth as useClerkAuth } from "@clerk/clerk-expo"
 import { isOnline } from "@/lib/offline/net"
+import { MOCK_API, PREVIEW, PREVIEW_USER } from "@/dev/preview"
 
 const CACHED_USER_KEY = "finboom-cached-user"
 // If Clerk hasn't loaded after this long (flaky network, cold start), fall back
@@ -15,6 +16,8 @@ type AuthUser = {
   firstName: string | undefined
   fullName: string | undefined
   imageUrl: string | undefined
+  /** "admin" or "editor" can manage the blog. Only decides what is shown: the server checks it again. */
+  role?: string
 }
 
 async function getCachedUser(): Promise<AuthUser | null> {
@@ -70,6 +73,8 @@ function useCachedFallback(isClerkLoaded: boolean): AuthUser | null {
 }
 
 export function useUser() {
+  if (PREVIEW) return { user: PREVIEW_USER as AuthUser, isLoaded: true, isSignedIn: true } // dev preview only
+  // eslint-disable-next-line react-hooks/rules-of-hooks
   const { user, isLoaded, isSignedIn } = useClerkUser()
   const fallbackUser = useCachedFallback(isLoaded)
 
@@ -80,6 +85,7 @@ export function useUser() {
         firstName: user.firstName ?? undefined,
         fullName: user.fullName ?? undefined,
         imageUrl: user.imageUrl ?? undefined,
+        role: (user.publicMetadata as { role?: string } | undefined)?.role,
       }
     : null
 
@@ -100,6 +106,8 @@ export function useUser() {
 }
 
 export function useAuth() {
+  if (PREVIEW) return { isSignedIn: true, isLoaded: true, signOut: async () => {} } // dev preview only
+  // eslint-disable-next-line react-hooks/rules-of-hooks
   const { isSignedIn, isLoaded, signOut } = useClerkAuth()
   const fallbackUser = useCachedFallback(isLoaded)
   const offlineSignedIn = !isLoaded && fallbackUser !== null
@@ -112,4 +120,12 @@ export function useAuth() {
       await signOut()
     },
   }
+}
+
+const mockToken = async () => "mock-token"
+
+/** The sign-in token for the website's API. Sample mode gets a fake one, and only for the local mock server. */
+export function useApiToken(): { getToken: () => Promise<string | null> } {
+  const { getToken } = useClerkAuth()
+  return { getToken: MOCK_API ? mockToken : getToken }
 }

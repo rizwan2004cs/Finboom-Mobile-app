@@ -1,19 +1,11 @@
-// Liquid Glass button with press-scale feedback and three variants, matching the
-// web app's primary / default / destructive button styles.
+// The button. Names kept from the old glass design; now the website's flat button: 8px corners, ink fill
+// for primary, a hairline surface for default, loss ink for destructive. Press = scale 0.97 in 120ms.
 
-import { useRef } from "react"
-import {
-  Animated,
-  Pressable,
-  Text,
-  StyleSheet,
-  ActivityIndicator,
-  View,
-  type ViewStyle,
-} from "react-native"
-import { BlurView } from "expo-blur"
+import { ActivityIndicator, StyleSheet, View, type ViewStyle } from "react-native"
 import * as Haptics from "expo-haptics"
-import { useTheme } from "@/theme"
+import { RADIUS, useTheme } from "@/theme"
+import { Pressable } from "@/components/ui/pressable"
+import { Text } from "@/components/ui/text"
 
 type Variant = "primary" | "default" | "destructive"
 
@@ -28,81 +20,43 @@ interface GlassButtonProps {
   fullWidth?: boolean
 }
 
-export function GlassButton({
-  label,
-  onPress,
-  variant = "default",
-  disabled,
-  loading,
-  icon,
-  style,
-  fullWidth,
-}: GlassButtonProps) {
+export function GlassButton({ label, onPress, variant = "default", disabled, loading, icon, style, fullWidth }: GlassButtonProps) {
   const t = useTheme()
-  const scale = useRef(new Animated.Value(1)).current
-
-  const animate = (to: number) =>
-    Animated.spring(scale, { toValue: to, useNativeDriver: true, speed: 40, bounciness: 0 }).start()
-
   const isPrimary = variant === "primary"
   const isDestructive = variant === "destructive"
-
-  const bg = isPrimary ? t.ink : isDestructive ? "rgba(255,59,48,0.14)" : t.glass
+  const bg = isPrimary ? t.ink : t.surface
   const fg = isPrimary ? t.canvas : isDestructive ? t.negative : t.ink
-
-  const handlePress = () => {
-    if (disabled || loading) return
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
-    onPress?.()
-  }
+  const border = isPrimary ? t.ink : isDestructive ? t.negative : t.border
 
   return (
-    <Animated.View style={[{ transform: [{ scale }] }, fullWidth && styles.full, style]}>
-      <Pressable
-        onPressIn={() => animate(0.97)}
-        onPressOut={() => animate(1)}
-        onPress={handlePress}
-        disabled={disabled || loading}
-        style={[styles.btn, { borderColor: t.border, opacity: disabled ? 0.5 : 1 }]}
-      >
-        {!isPrimary && (
-          <BlurView intensity={24} tint={t.blurTint} style={StyleSheet.absoluteFill} />
+    <Pressable
+      onPress={() => {
+        if (disabled || loading) return
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
+        onPress?.()
+      }}
+      disabled={disabled || loading}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={[styles.btn, { backgroundColor: bg, borderColor: border, opacity: disabled ? 0.5 : 1 }, fullWidth && styles.full, style]}
+    >
+      <View style={styles.row}>
+        {loading ? (
+          <ActivityIndicator color={fg} size="small" />
+        ) : (
+          <>
+            {icon}
+            <Text style={[styles.label, { color: fg }]} numberOfLines={1}>{label}</Text>
+          </>
         )}
-        <View style={[StyleSheet.absoluteFill, { backgroundColor: bg }]} />
-        <View style={styles.row}>
-          {loading ? (
-            <ActivityIndicator color={fg} size="small" />
-          ) : (
-            <>
-              {icon}
-              <Text style={[styles.label, { color: fg }]}>{label}</Text>
-            </>
-          )}
-        </View>
-      </Pressable>
-    </Animated.View>
+      </View>
+    </Pressable>
   )
 }
 
 const styles = StyleSheet.create({
   full: { alignSelf: "stretch" },
-  btn: {
-    overflow: "hidden",
-    borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    minHeight: 50,
-    justifyContent: "center",
-  },
-  row: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 14,
-  },
-  label: {
-    fontSize: 16,
-    fontWeight: "600",
-  },
+  btn: { borderRadius: RADIUS.control, borderWidth: 1, minHeight: 48, justifyContent: "center" },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 18, paddingVertical: 12 },
+  label: { fontSize: 15, fontWeight: "600" },
 })

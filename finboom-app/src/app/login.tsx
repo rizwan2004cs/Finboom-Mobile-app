@@ -3,12 +3,13 @@
 // <SignIn/> component, which has no React Native equivalent.
 
 import { useState, useEffect, useCallback } from "react"
-import { View, Text, TextInput, Pressable, StyleSheet, KeyboardAvoidingView, Platform } from "react-native"
-import { useRouter } from "expo-router"
+import { View, TextInput, StyleSheet, KeyboardAvoidingView, Platform } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { useSignIn, useSignUp, useSSO } from "@clerk/clerk-expo"
 import * as WebBrowser from "expo-web-browser"
 import * as AuthSession from "expo-auth-session"
-import { MeshBackground } from "@/components/mesh-background"
+import { BrandLoader } from "@/components/brand-loader"
 import { GlassCard } from "@/components/ui/glass-card"
 import { GlassButton } from "@/components/ui/glass-button"
 import { useTheme } from "@/theme"
@@ -19,7 +20,6 @@ type Mode = "signin" | "signup"
 
 export default function LoginScreen() {
   const t = useTheme()
-  const router = useRouter()
   const { signIn, setActive: setSignInActive, isLoaded: signInLoaded } = useSignIn()
   const { signUp, setActive: setSignUpActive, isLoaded: signUpLoaded } = useSignUp()
   const { startSSOFlow } = useSSO()
@@ -31,6 +31,8 @@ export default function LoginScreen() {
   const [pendingVerification, setPendingVerification] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Covers the form from the tap on Google until the root layout opens the app (or the person cancels).
+  const [withGoogle, setWithGoogle] = useState(false)
 
   // Warm up the browser for a snappier OAuth flow.
   useEffect(() => {
@@ -61,7 +63,6 @@ export default function LoginScreen() {
         const res = await signIn.create({ identifier: email, password })
         if (res.status === "complete") {
           await setSignInActive({ session: res.createdSessionId })
-          router.replace("/")
         }
       } else {
         if (!signUpLoaded) return
@@ -74,7 +75,7 @@ export default function LoginScreen() {
     } finally {
       setBusy(false)
     }
-  }, [mode, email, password, signIn, signUp, signInLoaded, signUpLoaded, setSignInActive, router])
+  }, [mode, email, password, signIn, signUp, signInLoaded, signUpLoaded, setSignInActive])
 
   const handleVerify = useCallback(async () => {
     setError(null)
@@ -84,18 +85,19 @@ export default function LoginScreen() {
       const res = await signUp.attemptEmailAddressVerification({ code })
       if (res.status === "complete") {
         await setSignUpActive({ session: res.createdSessionId })
-        router.replace("/")
       }
     } catch (e) {
       friendly(e)
     } finally {
       setBusy(false)
     }
-  }, [signUpLoaded, signUp, code, setSignUpActive, router])
+  }, [signUpLoaded, signUp, code, setSignUpActive])
 
   const handleGoogle = useCallback(async () => {
     setError(null)
     setBusy(true)
+    setWithGoogle(true)
+    let signedIn = false
     try {
       const { createdSessionId, setActive } = await startSSOFlow({
         strategy: "oauth_google",
@@ -105,18 +107,18 @@ export default function LoginScreen() {
       })
       if (createdSessionId && setActive) {
         await setActive({ session: createdSessionId })
-        router.replace("/")
+        signedIn = true
       }
     } catch (e) {
       friendly(e)
     } finally {
       setBusy(false)
+      if (!signedIn) setWithGoogle(false)
     }
-  }, [startSSOFlow, router])
+  }, [startSSOFlow])
 
   return (
     <View style={[styles.root, { backgroundColor: t.canvas }]}>
-      <MeshBackground />
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={styles.center}
@@ -135,7 +137,7 @@ export default function LoginScreen() {
             {pendingVerification ? (
               <>
                 <TextInput
-                  style={[styles.input, { color: t.ink, borderColor: t.border, backgroundColor: t.glass }]}
+                  style={[styles.input, { color: t.ink, borderColor: t.border, backgroundColor: t.surface }]}
                   placeholder="Verification code"
                   placeholderTextColor={t.inkFaint}
                   keyboardType="number-pad"
@@ -160,7 +162,7 @@ export default function LoginScreen() {
                   <View style={[styles.line, { backgroundColor: t.border }]} />
                 </View>
                 <TextInput
-                  style={[styles.input, { color: t.ink, borderColor: t.border, backgroundColor: t.glass }]}
+                  style={[styles.input, { color: t.ink, borderColor: t.border, backgroundColor: t.surface }]}
                   placeholder="Email"
                   placeholderTextColor={t.inkFaint}
                   keyboardType="email-address"
@@ -170,7 +172,7 @@ export default function LoginScreen() {
                   onChangeText={setEmail}
                 />
                 <TextInput
-                  style={[styles.input, { color: t.ink, borderColor: t.border, backgroundColor: t.glass }]}
+                  style={[styles.input, { color: t.ink, borderColor: t.border, backgroundColor: t.surface }]}
                   placeholder="Password"
                   placeholderTextColor={t.inkFaint}
                   secureTextEntry
@@ -208,6 +210,7 @@ export default function LoginScreen() {
           )}
         </View>
       </KeyboardAvoidingView>
+      {withGoogle && <BrandLoader overlay />}
     </View>
   )
 }
@@ -216,19 +219,20 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   center: { flex: 1, justifyContent: "center" },
   inner: { paddingHorizontal: 24, gap: 8 },
-  brand: { fontSize: 34, fontWeight: "800", letterSpacing: -0.8, textAlign: "center" },
+  brand: { fontSize: 34, fontWeight: "700", letterSpacing: -1, textAlign: "center" },
   subtitle: { fontSize: 14, textAlign: "center", marginBottom: 16 },
   card: { width: "100%" },
   cardContent: { gap: 12, padding: 20 },
   input: {
     height: 48,
-    borderRadius: 14,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 16,
+    borderRadius: 8,
+    borderWidth: 1,
+    paddingHorizontal: 14,
     fontSize: 15,
+    fontFamily: "Geist_400Regular",
   },
   divider: { flexDirection: "row", alignItems: "center", gap: 10, marginVertical: 2 },
-  line: { flex: 1, height: StyleSheet.hairlineWidth },
+  line: { flex: 1, height: 1 },
   dividerText: { fontSize: 12 },
   error: { fontSize: 13, textAlign: "center" },
   toggle: { paddingVertical: 16, alignItems: "center" },

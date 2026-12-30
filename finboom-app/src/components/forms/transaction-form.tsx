@@ -1,6 +1,9 @@
 // Add/Edit Transaction sheet. Supports an expense "spent for" a party, which
 // creates a linked party_transaction (lent). Mirrors the web AddTransactionModal.
 
+import { preferredAccount } from "@/lib/default-account"
+import { transactionDateError } from "@/lib/finance/transaction-guard"
+import { todayLocalISO } from "@/lib/accounts/account-actions"
 import { useEffect, useRef, useState } from "react"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { FormSheet } from "@/components/ui/form-sheet"
@@ -16,7 +19,6 @@ import { isCreditCard } from "@/lib/finance/accounts"
 import {
   accountTagError,
   lastAccountKey,
-  resolveRememberedAccount,
   selectableAccounts,
 } from "@/lib/accounts/transaction-account"
 import { TRANSFER_CATEGORY, ADJUSTMENT_CATEGORY } from "@/lib/constants"
@@ -61,7 +63,7 @@ export function TransactionForm({
   const [amount, setAmount] = useState(editing?.amount?.toString() ?? "")
   const [category, setCategory] = useState(editing?.category ?? "")
   const [description, setDescription] = useState(editing?.description ?? "")
-  const [date, setDate] = useState(editing?.date ?? new Date().toISOString().slice(0, 10))
+  const [date, setDate] = useState(editing?.date ?? todayLocalISO())
   const [partyId, setPartyId] = useState("")
   const [dueDate, setDueDate] = useState("")
   const [accountId, setAccountId] = useState(editing?.account_id ?? "")
@@ -76,10 +78,10 @@ export function TransactionForm({
   useEffect(() => {
     if (editing || !activeProfile || !accountsFetched || accountTouched.current) return
     let cancelled = false
-    AsyncStorage.getItem(lastAccountKey(activeProfile.id))
-      .then((remembered) => {
+    preferredAccount(activeProfile.id, accounts, type)
+      .then((preferred) => {
         if (!cancelled && !accountTouched.current) {
-          setAccountId(resolveRememberedAccount(remembered, accounts, type))
+          setAccountId(preferred)
         }
       })
       .catch(() => {})
@@ -114,7 +116,7 @@ export function TransactionForm({
     if (!isMovement) {
       const tagged = validAccountId ? accounts.find((a) => a.id === validAccountId) : undefined
       const others = allTransactions.filter((t) => t.id !== editing?.id)
-      const problem = accountTagError(tagged, { type, amount: amt, date }, others)
+      const problem = transactionDateError(date, tagged) ?? accountTagError(tagged, { type, amount: amt, date }, others)
       if (problem) {
         setError(problem)
         return

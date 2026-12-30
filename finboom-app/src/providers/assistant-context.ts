@@ -3,6 +3,7 @@
 
 import { createContext, useContext } from "react"
 import type { AssistantMessage } from "@/lib/assistant/actions"
+import type { ChatSession } from "@/lib/assistant/sessions"
 import type { PendingAction, UndoPlan } from "@/lib/assistant/execute"
 
 export type ChatMessage = AssistantMessage & {
@@ -28,6 +29,9 @@ export interface AssistantValue {
   cancelPending: () => void
   undo: (msg: ChatMessage) => Promise<void>
   newChat: () => void
+  /** Earlier chats on this phone, newest first. */
+  sessions: ChatSession[]
+  openSession: (s: ChatSession) => void
 }
 
 export const AssistantContext = createContext<AssistantValue | null>(null)
