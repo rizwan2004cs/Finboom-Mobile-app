@@ -3,6 +3,7 @@
 
 import * as WebBrowser from "expo-web-browser"
 import { DataExport } from "@/components/data-export"
+import { clearSessions } from "@/lib/assistant/sessions"
 import { SITE } from "@/lib/blog/posts"
 import { useEffect, useState } from "react"
 import { Alert, Image, StyleSheet, Switch, View } from "react-native"
@@ -66,6 +67,7 @@ export default function SettingsScreen() {
   }, [userId])
 
   const handleSignOut = async () => {
+    await clearSessions()
     await signOut()
     router.replace("/login")
   }
@@ -84,6 +86,7 @@ export default function SettingsScreen() {
       Alert.alert("Couldn't delete account", "Please check your connection and try again.")
       return
     }
+    await clearSessions()
     await signOut()
     router.replace("/login")
   }

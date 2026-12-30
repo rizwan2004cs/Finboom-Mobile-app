@@ -34,6 +34,13 @@ const store = async (r: Reply) => {
   if (r.payment) await put("sip_payments", r.payment)
 }
 
+/** Undo "paid": the server also removes the expense it created, so drop both copies here. */
+export const unmarkSip = (getToken: GetToken, payment: SipPayment) =>
+  send(getToken, "DELETE", { paymentId: payment.id }, async () => {
+    if (payment.transaction_id) await remove("transactions", payment.transaction_id)
+    await remove("sip_payments", payment.id)
+  })
+
 export const markSipPaid = (getToken: GetToken, sip: Sip, monthKey: string, paidDate: string) =>
   send(getToken, "POST", { sipId: sip.id, monthKey, paidDate }, store)
 

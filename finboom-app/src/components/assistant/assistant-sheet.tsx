@@ -7,7 +7,8 @@ import { Text } from "@/components/ui/text"
 import { Pressable } from "@/components/ui/pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import * as Haptics from "expo-haptics"
-import { ArrowUp, Plus, Sparkles, Undo2, X } from "lucide-react-native"
+import { ArrowUp, History, Plus, Sparkles, Undo2, X } from "lucide-react-native"
+import { SectionMarker } from "@/components/blog/section-marker"
 import { useTheme } from "@/theme"
 import { useAssistant, type ChatMessage } from "@/providers/assistant-context"
 
@@ -21,10 +22,15 @@ const SUGGESTIONS = [
 export function AssistantSheet() {
   const t = useTheme()
   const insets = useSafeAreaInsets()
-  const { close, messages, pending, busy, send, confirm, cancelPending, undo, newChat } = useAssistant()
+  const { close, messages, pending, busy, send, confirm, cancelPending, undo, newChat, sessions, openSession } = useAssistant()
+  const [history, setHistory] = useState(false)
+  const tops = useRef<Record<string, number>>({})
+  const track = useRef<((y: number) => void) | null>(null)
   const [input, setInput] = useState("")
   const scroll = useRef<ScrollView>(null)
   const visible = messages.filter((m) => !m.hidden)
+  // From three questions on, the edge marker jumps between them.
+  const turns = visible.filter((m) => m.role === "user").map((m) => ({ key: m.id, text: m.content }))
 
   useEffect(() => {
     const id = setTimeout(() => scroll.current?.scrollToEnd({ animated: true }), 60)
@@ -35,6 +41,7 @@ export function AssistantSheet() {
     if (!text.trim() || busy) return
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
     setInput("")
+    setHistory(false)
     send(text)
   }
   const lastAssistant = [...visible].reverse().find((m) => m.role === "assistant")
@@ -42,7 +49,7 @@ export function AssistantSheet() {
   const bubble = (m: ChatMessage) => {
     const mine = m.role === "user"
     return (
-      <View key={m.id} style={[styles.msgRow, mine && styles.msgRowMine]}>
+      <View key={m.id} style={[styles.msgRow, mine && styles.msgRowMine]} onLayout={(e) => { tops.current[m.id] = e.nativeEvent.layout.y }}>
         <View
           style={[
             styles.bubble,
@@ -78,6 +85,11 @@ export function AssistantSheet() {
             <Text style={[styles.title, { color: t.ink }]}>Ask FinBoom</Text>
           </View>
           <View style={styles.headerRight}>
+            {sessions.length > 0 && (
+              <Pressable onPress={() => setHistory((v) => !v)} hitSlop={8} accessibilityRole="button" accessibilityLabel="Past chats" accessibilityState={{ expanded: history }}>
+                <History size={19} color={history ? t.ink : t.inkMuted} />
+              </Pressable>
+            )}
             {visible.length > 0 && (
               <Pressable onPress={newChat} hitSlop={8} accessibilityLabel="New chat">
                 <Plus size={20} color={t.inkMuted} />
@@ -89,8 +101,16 @@ export function AssistantSheet() {
           </View>
         </View>
 
-        <ScrollView ref={scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          {visible.length === 0 ? (
+        <View style={styles.transcript}>
+        <ScrollView ref={scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" onScroll={(e) => track.current?.(e.nativeEvent.contentOffset.y)} scrollEventThrottle={64}>
+          {history ? (
+            sessions.map((s) => (
+              <Pressable key={s.id} onPress={() => { openSession(s); setHistory(false) }} style={[styles.session, { backgroundColor: t.surface, borderColor: t.border }]} accessibilityRole="button">
+                <Text style={[styles.sessionTitle, { color: t.ink }]} numberOfLines={1}>{s.title}</Text>
+                <Text style={[styles.typingText, { color: t.inkFaint }]}>{new Date(s.updatedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</Text>
+              </Pressable>
+            ))
+          ) : visible.length === 0 ? (
             <View style={styles.empty}>
               <Text style={[styles.emptyTitle, { color: t.ink }]}>What can I do for you?</Text>
               <Text style={[styles.emptySub, { color: t.inkMuted }]}>
@@ -108,7 +128,7 @@ export function AssistantSheet() {
             visible.map(bubble)
           )}
 
-          {!pending && !busy && lastAssistant?.options && lastAssistant.id === visible[visible.length - 1]?.id && (
+          {!history && !pending && !busy && lastAssistant?.options && lastAssistant.id === visible[visible.length - 1]?.id && (
             <View style={styles.chips}>
               {lastAssistant.options.map((o) => (
                 <Pressable key={o} onPress={() => submit(o)} style={[styles.chip, { backgroundColor: t.glass, borderColor: t.border }]}>
@@ -118,7 +138,7 @@ export function AssistantSheet() {
             </View>
           )}
 
-          {pending && (
+          {!history && pending && (
             <View style={[styles.confirm, { backgroundColor: t.glassElevated, borderColor: t.border }]}>
               <Text style={[styles.confirmLabel, { color: t.inkMuted }]}>Confirm</Text>
               <Text style={[styles.confirmText, { color: t.ink }]}>{pending.summary}</Text>
@@ -147,6 +167,8 @@ export function AssistantSheet() {
             </View>
           )}
         </ScrollView>
+        {!history && turns.length >= 3 && <SectionMarker sections={turns} tops={tops} track={track} onJump={(y) => scroll.current?.scrollTo({ y, animated: true })} />}
+        </View>
 
         <View style={[styles.inputRow, { borderTopColor: t.border, paddingBottom: insets.bottom + 10 }]}>
           <TextInput
@@ -182,6 +204,9 @@ const styles = StyleSheet.create({
   headerRight: { flexDirection: "row", alignItems: "center", gap: 14 },
   title: { fontSize: 18, fontWeight: "700" },
   closeBtn: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
+  transcript: { flex: 1 },
+  session: { flexDirection: "row", alignItems: "center", gap: 12, minHeight: 50, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1 },
+  sessionTitle: { flex: 1, fontSize: 14, fontWeight: "500" },
   body: { padding: 16, gap: 10, flexGrow: 1 },
   empty: { paddingTop: 36, gap: 10 },
   emptyTitle: { fontSize: 24, fontWeight: "800", letterSpacing: -0.5 },

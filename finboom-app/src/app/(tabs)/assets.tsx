@@ -6,6 +6,7 @@ import { Alert, RefreshControl, ScrollView, StyleSheet, TextInput, View } from "
 import { ArrowDown, ArrowUp, Plus, Search, Upload, Wallet } from "lucide-react-native"
 import { CategoryIcon } from "@/components/category-icon"
 import { HeadingButton, Screen } from "@/components/screen"
+import { PortfolioAnalytics } from "@/components/portfolio-analytics"
 import { AssetForm } from "@/components/forms/asset-form"
 import { ImportSheet } from "@/components/import/import-sheet"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -134,6 +135,7 @@ export default function AssetsScreen() {
           <EmptyState icon={Search} title="No matches" subtitle="No holdings match this search and filter." />
         ) : (
           <View style={styles.list}>
+            {assets.length >= 2 && !query && classes.length === 0 && <PortfolioAnalytics assets={assets} />}
             {shown.map((a) => {
               const cls = ASSET_CLASSES.find((c) => c.id === a.asset_class)
               const pct = returnsPct(a) ?? 0

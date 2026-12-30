@@ -1,13 +1,16 @@
 // Carries out an assistant action the user confirmed. It goes through the same offline-first writes the
 // manual forms use, with the same guards (valid category, no future date, not before the account's
 // opening date, no overdraft or over-limit), so the assistant can never write what a form would refuse.
-// Edit/delete of existing transactions and marking SIPs paid are not in the app yet.
 
 import AsyncStorage from "@react-native-async-storage/async-storage"
-import { deleteRow, fetchTable, insertRow, updateRow } from "@/lib/offline"
+import { deleteRow, fetchTable, getAll, insertRow, updateRow } from "@/lib/offline"
+import { isAccountMovement } from "@/lib/finance/accounts"
+import { deleteTransactionWithLinks } from "@/lib/finance/delete-transaction"
+import { markSipPaid, unmarkSip } from "@/lib/finance/sip-payments"
+import { todayLocalISO } from "@/lib/accounts/account-actions"
 import { lastAccountKey } from "@/lib/accounts/transaction-account"
 import { isValidCategoryFor, spendGuardFor, transactionDateError } from "@/lib/finance/transaction-guard"
-import type { Account, Asset, Budget, Party, Transaction } from "@/lib/types"
+import type { Account, Asset, Budget, Party, PartyTransaction, Sip, SipPayment, Transaction } from "@/lib/types"
 import type { AssistantAction } from "./actions"
 
 export type PendingAction = AssistantAction & { summary: string }
@@ -15,13 +18,14 @@ export type PendingAction = AssistantAction & { summary: string }
 export type UndoPlan =
   | { type: "delete"; rows: Array<{ table: string; id: string }> }
   | { type: "revert"; targets: Array<{ table: string; id: string; prev: Record<string, unknown> }> }
+  | { type: "restore"; rows: Array<{ table: string; row: Record<string, unknown> }> }
+  | { type: "sip_unmark"; payment: SipPayment }
 
-export const UNSUPPORTED_MESSAGE =
-  "I can't do that in the app yet. Open FinBoom on the website for that."
+type GetToken = () => Promise<string | null>
 
 export async function executeAssistantAction(
   action: PendingAction,
-  who: { userId: string; profileId: string },
+  who: { userId: string; profileId: string; getToken: GetToken },
 ): Promise<{ receipt: string; undo: UndoPlan }> {
   const { userId: uid, profileId: pid } = who
 
@@ -186,14 +190,82 @@ export async function executeAssistantAction(
     return { receipt: `Set ${action.summary}`, undo: { type: "delete", rows: [{ table: "budgets", id: data.id }] } }
   }
 
-  if (action.kind === "query" || action.kind === "navigate") throw new Error("This doesn't need confirmation.")
-  throw new Error(UNSUPPORTED_MESSAGE)
+  if (action.kind === "update_transaction" || action.kind === "delete_transaction") {
+    const current = (await fetchTable<Transaction>("transactions", uid)).find((x) => x.id === action.transaction_id && x.profile_id === pid)
+    if (!current) throw new Error("That transaction no longer exists.")
+    const isSip = (await getAll<SipPayment>("sip_payments")).some((p) => p.transaction_id === current.id)
+
+    if (action.kind === "delete_transaction") {
+      const result = await deleteTransactionWithLinks(uid, current)
+      if (result.error && result.deleted.length === 0) throw new Error(result.error)
+      const notes = [
+        result.deleted.length > 1 && "both sides of the transfer removed",
+        result.deletedPartyTransactions.length > 0 && "linked party entry removed",
+        isSip && "SIP no longer marked paid for that month",
+        result.error && `some rows could not be removed: ${result.error}`,
+      ].filter(Boolean)
+      return {
+        receipt: `Deleted ${action.summary}${notes.length ? ` (${notes.join("; ")})` : ""}`,
+        undo: {
+          type: "restore",
+          rows: [
+            ...result.deleted.map((row) => ({ table: "transactions", row: { ...row } as Record<string, unknown> })),
+            ...result.deletedPartyTransactions.map((row) => ({ table: "party_transactions", row: { ...row } as Record<string, unknown> })),
+          ],
+        },
+      }
+    }
+
+    // One side of a transfer, a balance adjustment or a SIP payment can't be edited alone without breaking the other half.
+    if (current.transfer_group_id || isAccountMovement(current)) throw new Error("Transfers and balance adjustments are managed from Cash & Bank.")
+    if (isSip) throw new Error("That transaction is a SIP payment. Delete it to unmark the SIP, then mark it paid again.")
+    const party = (await fetchTable<PartyTransaction>("party_transactions", uid)).find((p) => p.linked_transaction_id === current.id)
+    if (party && action.type !== undefined && action.type !== current.type) {
+      throw new Error("This transaction belongs to a party entry, so it can't switch between income and expense.")
+    }
+    const patch: Record<string, unknown> = {}
+    const prev: Record<string, unknown> = {}
+    for (const key of ["amount", "category", "type", "description", "date"] as const) {
+      if (action[key] === undefined) continue
+      patch[key] = action[key]
+      prev[key] = current[key] ?? null
+    }
+    const next = { ...current, ...patch } as Transaction
+    if (!isValidCategoryFor(next.type, next.category)) throw new Error(`"${next.category}" isn't a valid ${next.type} category.`)
+    const { account, allTx } = await resolveAccount(current.account_id)
+    const problem = transactionDateError(next.date, account)
+      ?? (next.type === "expense" && account ? spendGuardFor(account, allTx, Number(next.amount), current.id) : null)
+    if (problem) throw new Error(problem)
+    const { error } = await updateRow("transactions", current.id, patch)
+    if (error) throw new Error(error)
+    const targets = [{ table: "transactions", id: current.id, prev }]
+    // Keep the party ledger in step when the amount or date changes.
+    if (party && (action.amount !== undefined || action.date !== undefined)) {
+      const partyPatch = { amount: Number(next.amount), date: next.date }
+      const res = await updateRow("party_transactions", party.id, partyPatch)
+      if (!res.error) targets.push({ table: "party_transactions", id: party.id, prev: { amount: Number(party.amount), date: party.date } })
+    }
+    return { receipt: `Updated ${action.summary}${targets.length > 1 ? " (party entry updated too)" : ""}`, undo: { type: "revert", targets } }
+  }
+
+  if (action.kind === "mark_sip_paid") {
+    const sip = (await fetchTable<Sip>("sips", uid)).find((s) => s.id === action.sip_id && s.profile_id === pid)
+    if (!sip) throw new Error("That SIP no longer exists.")
+    const problem = await markSipPaid(who.getToken, sip, action.month, todayLocalISO())
+    if (problem) throw new Error(problem)
+    const payment = (await getAll<SipPayment>("sip_payments")).find((p) => p.sip_id === sip.id && p.month === action.month)
+    if (!payment) throw new Error("The SIP was marked paid, but the app couldn't read it back. Pull down to refresh.")
+    return { receipt: `Marked ${action.summary}`, undo: { type: "sip_unmark", payment } }
+  }
+
+  throw new Error("This doesn't need confirmation.")
 }
 
-export async function undoAssistantAction(plan: UndoPlan): Promise<void> {
-  if (plan.type === "delete") {
-    for (const row of plan.rows) await deleteRow(row.table, row.id)
-  } else {
-    for (const t of plan.targets) await updateRow(t.table, t.id, t.prev)
-  }
+/** Throws if any part could not be undone, so the chat never says "Undone" when it wasn't. */
+export async function undoAssistantAction(plan: UndoPlan, getToken: GetToken): Promise<void> {
+  const check = ({ error }: { error: string | null }) => { if (error) throw new Error(error) }
+  if (plan.type === "delete") for (const row of plan.rows) check(await deleteRow(row.table, row.id))
+  else if (plan.type === "restore") for (const r of plan.rows) check(await insertRow(r.table, r.row))
+  else if (plan.type === "sip_unmark") check({ error: await unmarkSip(getToken, plan.payment) })
+  else for (const x of plan.targets) check(await updateRow(x.table, x.id, x.prev))
 }
