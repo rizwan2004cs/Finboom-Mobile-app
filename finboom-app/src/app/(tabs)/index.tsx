@@ -1,9 +1,9 @@
 // Dashboard. Same sections, order and layout as the website's /dashboard at phone width. All numbers come
 // from lib/finance/dashboard.ts, which uses the website's own helpers, so the two always agree.
 
-import { useState } from "react"
-import { RefreshControl, StyleSheet, View } from "react-native"
-import { useRouter } from "expo-router"
+import { useCallback, useState } from "react"
+import { BackHandler, RefreshControl, StyleSheet, View } from "react-native"
+import { useFocusEffect, useRouter } from "expo-router"
 import * as Haptics from "expo-haptics"
 import {
   ArrowUpRight, Banknote, Camera, Clock, CreditCard, Download, HandCoins, Landmark, Plus, Receipt, Repeat,
@@ -109,6 +109,12 @@ export default function DashboardScreen() {
   const { activeProfile } = useProfile()
   const { formatCompact } = useCurrency()
   const { triggerSync, status } = useOffline()
+  // Home is the root: Back leaves the app instead of replaying every screen visited.
+  useFocusEffect(useCallback(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => { BackHandler.exitApp(); return true })
+    return () => sub.remove()
+  }, []))
+
   const go = (href: string) => () => router.push(href as never)
 
   const filters = activeProfile

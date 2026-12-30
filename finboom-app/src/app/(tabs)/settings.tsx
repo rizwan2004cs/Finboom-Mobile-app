@@ -1,10 +1,13 @@
 // Settings, in the website's order: account, appearance, PIN lock, currency, email notifications, sign out,
 // danger zone. (The website's data export is not in the app yet.)
 
+import * as WebBrowser from "expo-web-browser"
+import { DataExport } from "@/components/data-export"
+import { SITE } from "@/lib/blog/posts"
 import { useEffect, useState } from "react"
 import { Alert, Image, StyleSheet, Switch, View } from "react-native"
 import { useRouter } from "expo-router"
-import { Globe, Lock, LogOut, Mail, Moon, RefreshCw, Settings, Sun, Trash2, type LucideIcon } from "lucide-react-native"
+import { Globe, Lock, LogOut, Mail, Moon, RefreshCw, Settings, Sun, Trash2, Download, Sparkles, type LucideIcon } from "lucide-react-native"
 import { useAuth as useClerkAuth } from "@clerk/clerk-expo"
 import { Screen } from "@/components/screen"
 import { useToast } from "@/components/toast"
@@ -198,6 +201,17 @@ export default function SettingsScreen() {
           ))}
         </GlassCard>
       )}
+
+      <GlassCard padding={20}>
+        {section(Download, "Export Data")}
+        <Text style={[styles.hint, styles.gapBelow, { color: t.inkFaint }]}>Save a copy of all your financial data.</Text>
+        <DataExport />
+      </GlassCard>
+
+      <Pressable onPress={() => WebBrowser.openBrowserAsync(`${SITE}/changelog`).catch(() => {})} style={[styles.signOut, { backgroundColor: t.sunken }]} accessibilityRole="link">
+        <Sparkles size={16} color={t.ink} />
+        <Text style={[styles.name, { color: t.ink }]}>{"What's New"}</Text>
+      </Pressable>
 
       <Pressable onPress={handleSignOut} style={[styles.signOut, { backgroundColor: t.sunken }]} accessibilityRole="button">
         <LogOut size={16} color={t.ink} />

@@ -1,10 +1,14 @@
 // An article, laid out like the website's reader, with Share and a "Keep Reading" list.
 
-import { ActivityIndicator, Image, Share, StyleSheet, View } from "react-native"
-import { useLocalSearchParams, useRouter } from "expo-router"
+import { goBack } from "@/lib/go-back"
+import { useMemo, useRef } from "react"
+import { ActivityIndicator, Image, Share, StyleSheet, View, type ScrollView } from "react-native"
+import { useLocalSearchParams } from "expo-router"
 import { ChevronLeft, FileQuestion, Share2, WifiOff } from "lucide-react-native"
 import { Screen } from "@/components/screen"
-import { PostBody } from "@/components/blog/post-body"
+import { SectionMarker } from "@/components/blog/section-marker"
+import { blockText, PostBody, sectionKey } from "@/components/blog/post-body"
+import { Zoomable } from "@/components/blog/zoomable"
 import { PostListCard } from "@/components/blog/post-card"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Pressable } from "@/components/ui/pressable"
@@ -14,17 +18,36 @@ import { BLOG_CATEGORY_LABELS, imageUrl, postDate, readingMinutes, SITE, usePost
 
 export default function BlogPostScreen() {
   const t = useTheme()
-  const router = useRouter()
   const { slug } = useLocalSearchParams<{ slug: string }>()
   const { data: post, isLoading, isError } = usePost(slug)
   const cover = imageUrl(post?.image, 1200, 675)
 
+  const scroll = useRef<ScrollView>(null)
+  const track = useRef<((y: number) => void) | null>(null)
+  const bodyTop = useRef(0)
+  // Positions are read through a getter so late-loading images above a heading never leave it stale.
+  const inBody = useRef<Record<string, number>>({})
+  const tops = useMemo(() => ({
+    get current() { return Object.fromEntries(Object.entries(inBody.current).map(([k, y]) => [k, y + bodyTop.current])) },
+  }), [])
+  const sections = useMemo(
+    () => (post?.body ?? []).map((b, i) => ({ key: sectionKey(b, i), text: blockText(b), h2: b._type === "block" && b.style === "h2" })).filter((x) => x.h2 && x.text),
+    [post?.body],
+  )
+
   return (
-    <Screen key={slug} title="Blog" hideHeading>
+    <Screen
+      key={slug}
+      title="Blog"
+      hideHeading
+      scrollRef={scroll}
+      onScrollY={(y) => track.current?.(y)}
+      overlay={<SectionMarker key={slug} sections={sections} tops={tops} track={track} onJump={(y) => scroll.current?.scrollTo({ y, animated: true })} />}
+    >
       <View style={styles.bar}>
-        <Pressable onPress={() => router.navigate("/blog" as never)} hitSlop={10} style={styles.barBtn} accessibilityRole="button">
+        <Pressable onPress={goBack} hitSlop={10} style={styles.barBtn} accessibilityRole="button">
           <ChevronLeft size={18} color={t.inkMuted} />
-          <Text style={[styles.barText, { color: t.inkMuted }]}>Blog</Text>
+          <Text style={[styles.barText, { color: t.inkMuted }]}>Back</Text>
         </Pressable>
         {post && (
           <Pressable
@@ -53,8 +76,10 @@ export default function BlogPostScreen() {
             <Text style={[styles.title, { color: t.ink }]} accessibilityRole="header">{post.title}</Text>
             {post.excerpt ? <Text style={[styles.excerpt, { color: t.inkMuted }]}>{post.excerpt}</Text> : null}
           </View>
-          {cover && <Image source={{ uri: cover }} style={[styles.cover, { backgroundColor: t.sunken }]} />}
-          <PostBody body={post.body ?? []} />
+          {cover && <Zoomable uri={cover} label={post.title}><Image source={{ uri: cover }} style={[styles.cover, { backgroundColor: t.sunken }]} /></Zoomable>}
+          <View onLayout={(e) => { bodyTop.current = e.nativeEvent.layout.y }}>
+            <PostBody body={post.body ?? []} onSection={(key, y) => { inBody.current[key] = y }} />
+          </View>
           {post.related?.length > 0 && (
             <View style={[styles.related, { borderTopColor: t.border }]}>
               <Text style={[styles.relatedTitle, { color: t.ink }]}>Keep Reading</Text>

@@ -27,6 +27,7 @@ export const DATA_STORES = [
   "sips",
   "accounts",
   "sip_payments",
+  "feature_ideas",
 ] as const
 
 export type DataStore = (typeof DATA_STORES)[number]

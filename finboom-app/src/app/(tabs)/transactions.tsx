@@ -2,11 +2,13 @@
 // filters, then one card per entry grouped by date. Transfers and balance adjustments are listed (they move
 // balances) but never counted as income or spending.
 
+import { CategoryInsights } from "@/components/category-insights"
+import { StatementForm } from "@/components/forms/statement-form"
 import { useMemo, useState } from "react"
 import { Alert, RefreshControl, StyleSheet, View } from "react-native"
 import { useQueryClient } from "@tanstack/react-query"
 import {
-  Banknote, Calendar, CircleArrowDown, CircleArrowUp, CreditCard, Landmark, Plus, Receipt, User,
+  Banknote, Calendar, CircleArrowDown, CircleArrowUp, CreditCard, FileText, Landmark, Plus, Receipt, User,
 } from "lucide-react-native"
 import { CategoryIcon } from "@/components/category-icon"
 import { HeadingButton, Screen } from "@/components/screen"
@@ -62,6 +64,7 @@ export default function TransactionsScreen() {
   const toast = useToast()
 
   const [formOpen, setFormOpen] = useState(false)
+  const [statement, setStatement] = useState(false)
   const [editing, setEditing] = useState<Transaction | null>(null)
   const [month, setMonth] = useState(() => monthKey(new Date()))
   const [type, setType] = useState<TypeFilter>("all")
@@ -137,7 +140,12 @@ export default function TransactionsScreen() {
       <Screen
         title="Transactions"
         subtitle="Income & Expenses"
-        right={<HeadingButton Icon={Plus} label="Add transaction" primary onPress={() => { setEditing(null); setFormOpen(true) }} />}
+        right={
+          <>
+            <HeadingButton Icon={FileText} label="Download statement" onPress={() => setStatement(true)} />
+            <HeadingButton Icon={Plus} label="Add transaction" primary onPress={() => { setEditing(null); setFormOpen(true) }} />
+          </>
+        }
         refreshControl={<RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />}
       >
         <StatRow>
@@ -163,6 +171,8 @@ export default function TransactionsScreen() {
             onChange={setType}
           />
         </View>
+
+        <CategoryInsights transactions={groups.flatMap(([, rows]) => rows)} period={period} />
 
         {groups.length === 0 ? (
           <EmptyState icon={Receipt} title="No transactions yet" subtitle="Nothing logged for these filters. Use + to add income or an expense." />
@@ -198,6 +208,7 @@ export default function TransactionsScreen() {
           ))
         )}
       </Screen>
+      {statement && <StatementForm accounts={accounts} accountId={accountById.has(accountId) ? accountId : ""} onClose={() => setStatement(false)} />}
       {formOpen && (
         <TransactionForm key={editing?.id ?? "new"} visible={formOpen} editing={editing} onClose={() => setFormOpen(false)} />
       )}

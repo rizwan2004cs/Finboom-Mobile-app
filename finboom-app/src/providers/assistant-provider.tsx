@@ -12,7 +12,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { fetchTable } from "@/lib/offline"
-import { lastAccountKey, resolveRememberedAccount } from "@/lib/accounts/transaction-account"
+import { preferredAccount } from "@/lib/default-account"
 import { todayLocalISO } from "@/lib/accounts/account-actions"
 import { createFailureBreaker } from "@/lib/assistant/breaker"
 import { askAssistant } from "@/lib/assistant/client"
@@ -53,8 +53,7 @@ export function AssistantProvider({ children }: { children: ReactNode }) {
       fetchTable<Sip>("sips", uid),
       fetchTable<SipPayment>("sip_payments", uid),
     ])
-    const remembered = await AsyncStorage.getItem(lastAccountKey(pid)).catch(() => null)
-    const defaultAccountId = resolveRememberedAccount(remembered, accounts.filter((a) => a.profile_id === pid), "expense")
+    const defaultAccountId = await preferredAccount(pid, accounts.filter((a) => a.profile_id === pid), "expense")
     return { data: { accounts, parties, assets, budgets, transactions, partyTransactions, sips, sipPayments }, defaultAccountId }
   }, [user, activeProfile])
 

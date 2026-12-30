@@ -16,6 +16,8 @@ type AuthUser = {
   firstName: string | undefined
   fullName: string | undefined
   imageUrl: string | undefined
+  /** "admin" or "editor" can manage the blog. Only decides what is shown: the server checks it again. */
+  role?: string
 }
 
 async function getCachedUser(): Promise<AuthUser | null> {
@@ -83,6 +85,7 @@ export function useUser() {
         firstName: user.firstName ?? undefined,
         fullName: user.fullName ?? undefined,
         imageUrl: user.imageUrl ?? undefined,
+        role: (user.publicMetadata as { role?: string } | undefined)?.role,
       }
     : null
 

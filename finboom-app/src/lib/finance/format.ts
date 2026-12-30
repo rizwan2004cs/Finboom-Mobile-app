@@ -24,3 +24,10 @@ export function formatPct(value: number, fractionDigits = 1): string {
   if (!Number.isFinite(value)) return "—"
   return `${value.toFixed(fractionDigits)}%`
 }
+
+/** 1st, 2nd, 3rd, 11th... */
+export function ordinal(n: number): string {
+  const v = n % 100
+  if (v >= 11 && v <= 13) return `${n}th`
+  return `${n}${["th", "st", "nd", "rd"][n % 10] ?? "th"}`
+}

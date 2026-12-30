@@ -13,6 +13,7 @@ export const PREVIEW_USER = {
   firstName: "Rizwan",
   fullName: "Rizwan Preview",
   imageUrl: undefined as string | undefined,
+  role: "admin" as string | undefined,
 }
 
 const UID = PREVIEW_USER.id

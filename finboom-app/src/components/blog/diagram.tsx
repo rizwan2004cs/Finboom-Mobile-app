@@ -4,6 +4,7 @@
 import { useMemo, useState } from "react"
 import { StyleSheet, View } from "react-native"
 import { WebView } from "react-native-webview"
+import { Zoomable } from "@/components/blog/zoomable"
 import { RADIUS, useTheme } from "@/theme"
 
 const SCRIPT = "https://cdn.jsdelivr.net/npm/mermaid@11.16.0/dist/mermaid.min.js"
@@ -12,6 +13,7 @@ export function Diagram({ code }: { code: string }) {
   const t = useTheme()
   const dark = t.scheme === "dark"
   const [height, setHeight] = useState(180)
+  const [svg, setSvg] = useState<string>()
   const [failed, setFailed] = useState(false)
   const html = useMemo(() => {
     const vars = dark
@@ -25,12 +27,13 @@ export function Diagram({ code }: { code: string }) {
 <body><div id="d"></div><script src="${SCRIPT}"></script><script>
 const send=(m)=>window.ReactNativeWebView.postMessage(JSON.stringify(m));
 (async()=>{try{mermaid.initialize(${JSON.stringify(config)});const r=await mermaid.render("g",${safe});document.getElementById("d").innerHTML=r.svg;
-requestAnimationFrame(()=>send({h:document.getElementById("d").offsetHeight+24}))}catch(e){send({err:1})}})()
+requestAnimationFrame(()=>send({h:document.getElementById("d").offsetHeight+24,svg:r.svg}))}catch(e){send({err:1})}})()
 </script></body></html>`
   }, [code, dark])
 
   if (failed) return null
   return (
+    <Zoomable svg={svg} label="Diagram">
     <View style={[styles.box, { height, borderColor: t.border, backgroundColor: t.surface }]}>
       <WebView
         source={{ html }}
@@ -44,15 +47,19 @@ requestAnimationFrame(()=>send({h:document.getElementById("d").offsetHeight+24})
         onError={() => setFailed(true)}
         onMessage={(e) => {
           try {
-            const m = JSON.parse(e.nativeEvent.data) as { h?: number; err?: number }
+            const m = JSON.parse(e.nativeEvent.data) as { h?: number; err?: number; svg?: string }
             if (m.err) setFailed(true)
-            else if (m.h) setHeight(Math.min(900, Math.max(80, m.h)))
+            else if (m.h) {
+              setHeight(Math.min(900, Math.max(80, m.h)))
+              setSvg(m.svg)
+            }
           } catch {
             // not our message
           }
         }}
       />
     </View>
+    </Zoomable>
   )
 }
 

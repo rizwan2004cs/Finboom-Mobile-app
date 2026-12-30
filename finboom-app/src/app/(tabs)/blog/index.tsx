@@ -1,16 +1,18 @@
 // Blog list: category filter, search, a featured latest post, then pages of cards, like the website.
 
+import { goBack } from "@/lib/go-back"
 import { useState } from "react"
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, TextInput, View } from "react-native"
 import { useRouter } from "expo-router"
-import { BookOpen, Search, WifiOff } from "lucide-react-native"
-import { Screen } from "@/components/screen"
+import { BookOpen, Search, SlidersHorizontal, WifiOff } from "lucide-react-native"
+import { HeadingButton, Screen } from "@/components/screen"
 import { PostListCard } from "@/components/blog/post-card"
 import { EmptyState } from "@/components/ui/empty-state"
 import { GlassButton } from "@/components/ui/glass-button"
 import { Pressable } from "@/components/ui/pressable"
 import { Text } from "@/components/ui/text"
 import { FONT, RADIUS, useTheme } from "@/theme"
+import { useBlogAdmin } from "@/hooks/use-blog-admin"
 import { BLOG_CATEGORY_LABELS, usePosts } from "@/lib/blog/posts"
 
 const PER_PAGE = 9
@@ -18,6 +20,7 @@ const PER_PAGE = 9
 export default function BlogScreen() {
   const t = useTheme()
   const router = useRouter()
+  const { isAdmin } = useBlogAdmin()
   const { data: posts = [], isLoading, isError, refetch, isRefetching } = usePosts()
   const [category, setCategory] = useState("")
   const [query, setQuery] = useState("")
@@ -36,7 +39,8 @@ export default function BlogScreen() {
       key={`${category}-${current}`}
       title="Blog"
       subtitle="Financial tips and guides for India"
-      onBack={() => router.back()}
+      onBack={goBack}
+      right={isAdmin ? <HeadingButton Icon={SlidersHorizontal} label="Manage blog" onPress={() => router.navigate("/blog-admin" as never)} /> : undefined}
       refreshControl={<RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={t.inkMuted} />}
     >
       {isLoading ? (

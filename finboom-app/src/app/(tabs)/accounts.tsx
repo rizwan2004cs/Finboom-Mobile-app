@@ -2,13 +2,12 @@
 // adjust the balance, transfer money or pay a card bill, delete. Balances come from the shared
 // finance helpers, so the numbers are identical to the website's Cash & Bank page.
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { View, StyleSheet, RefreshControl, Alert } from "react-native"
 import { Text } from "@/components/ui/text"
 import { Pressable } from "@/components/ui/pressable"
 import { useQueryClient } from "@tanstack/react-query"
-import AsyncStorage from "@react-native-async-storage/async-storage"
-import { ArrowLeftRight, Banknote, CreditCard, Landmark, Pencil, Plus, SlidersHorizontal, Trash2, type LucideIcon } from "lucide-react-native"
+import { ArrowLeftRight, Banknote, CreditCard, FileText, Landmark, Pencil, Plus, SlidersHorizontal, Star, Trash2, type LucideIcon } from "lucide-react-native"
 import { HeadingButton, Screen } from "@/components/screen"
 import { ItemCard } from "@/components/ui/item-card"
 import { EmptyState } from "@/components/ui/empty-state"
@@ -24,7 +23,8 @@ import { useOfflineQuery } from "@/hooks/use-offline-query"
 import { useOffline } from "@/providers/offline-provider"
 import { useCurrency } from "@/hooks/use-currency"
 import { deleteRow, updateRow } from "@/lib/offline"
-import { lastAccountKey } from "@/lib/accounts/transaction-account"
+import { StatementForm } from "@/components/forms/statement-form"
+import { forgetAccount, getPrimaryAccount, setPrimaryAccount } from "@/lib/default-account"
 import {
   accountBalance, cardOutstanding, cashAndBankAccounts, formatLedgerBalance, isCreditCard, summarizeCards,
 } from "@/lib/finance/accounts"
@@ -34,6 +34,7 @@ type Modal =
   | { kind: "add" }
   | { kind: "edit"; account: Account }
   | { kind: "adjust"; account: Account }
+  | { kind: "statement"; account: Account }
   | { kind: "transfer"; fromId?: string; toId?: string; amountInr?: number }
 
 export default function AccountsScreen() {
@@ -46,6 +47,18 @@ export default function AccountsScreen() {
   const toast = useToast()
   const [actions, setActions] = useState<Account | null>(null)
   const [modal, setModal] = useState<Modal | null>(null)
+  const [primary, setPrimary] = useState<string | null>(null)
+  const profileId = activeProfile?.id
+  useEffect(() => {
+    if (profileId) getPrimaryAccount(profileId).then(setPrimary)
+  }, [profileId])
+  const toggleDefault = (a: Account) => {
+    const next = primary === a.id ? null : a.id
+    setActions(null)
+    setPrimary(next)
+    if (profileId) setPrimaryAccount(profileId, next)
+    toast.success(next ? `New entries start with ${a.name}` : "Default account cleared")
+  }
 
   const filters = activeProfile
     ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }]
@@ -87,8 +100,8 @@ export default function AccountsScreen() {
             const res = await deleteRow("accounts", account.id)
             if (res.error) return
             if (activeProfile) {
-              const key = lastAccountKey(activeProfile.id)
-              if ((await AsyncStorage.getItem(key)) === account.id) await AsyncStorage.removeItem(key)
+              await forgetAccount(activeProfile.id, account.id)
+              setPrimary((p) => (p === account.id ? null : p))
             }
             qc.invalidateQueries({ queryKey: ["accounts"] })
             qc.invalidateQueries({ queryKey: ["transactions"] })
@@ -108,6 +121,8 @@ export default function AccountsScreen() {
       card
         ? { label: "Pay bill", Icon: CreditCard, onPress: () => open({ kind: "transfer", toId: a.id, amountInr: cardOutstanding(balance) }) }
         : { label: "Transfer money", Icon: ArrowLeftRight, onPress: () => open({ kind: "transfer", fromId: a.id }) },
+      { label: primary === a.id ? "Remove as default" : "Set as default", Icon: Star, onPress: () => toggleDefault(a) },
+      { label: "Download statement", Icon: FileText, onPress: () => open({ kind: "statement", account: a }) },
       { label: "Delete", Icon: Trash2, onPress: () => confirmDelete(a), danger: true },
     ]
   }
@@ -144,12 +159,12 @@ export default function AccountsScreen() {
                   title={a.name}
                   value={formatLedgerBalance(isCreditCard(a), balance, formatCompact)}
                   valueColor={balance < 0 ? t.negative : t.ink}
-                  details={card
+                  details={(card
                     ? [
                         { text: "Credit card" },
                         ...(card.available !== null ? [{ text: `${formatCompact(card.available)} credit left` }] : []),
                       ]
-                    : [{ text: a.type === "cash" ? "Cash" : "Bank" }]}
+                    : [{ text: a.type === "cash" ? "Cash" : "Bank" }]).concat(primary === a.id ? [{ text: "Default" }] : [])}
                 >
                   {card && card.outstanding > 0 && cashBank.length > 0 && (
                     <View style={[styles.bill, { backgroundColor: t.sunken }]}>
@@ -194,6 +209,7 @@ export default function AccountsScreen() {
           onClose={() => setModal(null)}
         />
       )}
+      {modal?.kind === "statement" && <StatementForm accounts={accounts} accountId={modal.account.id} onClose={() => setModal(null)} />}
       {modal?.kind === "transfer" && (
         <TransferForm
           visible

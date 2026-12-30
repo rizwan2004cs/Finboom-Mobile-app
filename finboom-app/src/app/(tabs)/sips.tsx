@@ -1,22 +1,25 @@
-// SIPs list — recurring monthly investments. Tap to edit, FAB to add.
+// SIPs, laid out like the website: total in the heading, this month's checklist, then one card per SIP.
 
+import { goBack } from "@/lib/go-back"
 import { useState } from "react"
-import { View, StyleSheet, RefreshControl } from "react-native"
-import { Text } from "@/components/ui/text"
-import { Pressable } from "@/components/ui/pressable"
+import { Alert, RefreshControl, StyleSheet, View } from "react-native"
 import { useRouter } from "expo-router"
-import { Plus, Repeat } from "lucide-react-native"
+import { Bell, BellOff, CalendarClock, Plus, Repeat } from "lucide-react-native"
 import { HeadingButton, Screen } from "@/components/screen"
-import { GlassCard } from "@/components/ui/glass-card"
-import { EmptyState } from "@/components/ui/empty-state"
+import { SipChecklist } from "@/components/sip-checklist"
 import { SipForm } from "@/components/forms/sip-form"
+import { EmptyState } from "@/components/ui/empty-state"
+import { ItemCard } from "@/components/ui/item-card"
+import { Text } from "@/components/ui/text"
 import { useTheme } from "@/theme"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { useOfflineQuery } from "@/hooks/use-offline-query"
+import { useDeleteMutation } from "@/hooks/use-offline-mutation"
 import { useOffline } from "@/providers/offline-provider"
 import { useCurrency } from "@/hooks/use-currency"
-import type { Sip } from "@/lib/types"
+import { ordinal } from "@/lib/finance/format"
+import type { Sip, SipPayment, Transaction } from "@/lib/types"
 
 export default function SipsScreen() {
   const t = useTheme()
@@ -25,86 +28,61 @@ export default function SipsScreen() {
   const { activeProfile } = useProfile()
   const { formatCompact } = useCurrency()
   const { triggerSync, status } = useOffline()
+  const del = useDeleteMutation("sips", { successMessage: "SIP deleted" })
+  const [form, setForm] = useState<{ editing: Sip | null } | null>(null)
 
-  const [formOpen, setFormOpen] = useState(false)
-  const [editing, setEditing] = useState<Sip | null>(null)
+  const q = { filters: activeProfile ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }] : undefined, enabled: !!activeProfile }
+  const { data: sips = [] } = useOfflineQuery<Sip>("sips", user?.id, { ...q, order: { column: "sip_day", ascending: true } })
+  const { data: transactions = [] } = useOfflineQuery<Transaction>("transactions", user?.id, q)
+  const { data: payments = [] } = useOfflineQuery<SipPayment>("sip_payments", user?.id, { enabled: !!activeProfile })
 
-  const filters = activeProfile
-    ? [{ column: "profile_id", op: "eq" as const, value: activeProfile.id }]
-    : undefined
-
-  const { data: sips = [] } = useOfflineQuery<Sip>("sips", user?.id, {
-    filters,
-    enabled: !!activeProfile,
-  })
-
-  const monthlyTotal = sips
-    .filter((s) => s.active)
-    .reduce((sum, s) => sum + (Number(s.amount) || 0), 0)
-
-  const openAdd = () => {
-    setEditing(null)
-    setFormOpen(true)
-  }
-  const openEdit = (s: Sip) => {
-    setEditing(s)
-    setFormOpen(true)
-  }
+  const active = sips.filter((s) => s.active)
+  const monthly = active.reduce((sum, s) => sum + (Number(s.amount) || 0), 0)
+  const confirmDelete = (s: Sip) =>
+    Alert.alert("Delete this SIP?", s.name, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => del.mutate(s.id) },
+    ])
 
   return (
     <>
       <Screen
         title="SIPs"
-        onBack={() => router.back()}
-        subtitle="Your monthly investments"
-        right={<HeadingButton Icon={Plus} label="Add SIP" primary onPress={openAdd} />}
-        refreshControl={
-          <RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />
-        }
+        subtitle={active.length ? `${formatCompact(monthly)}/mo across ${active.length} active` : "Track your recurring investments"}
+        onBack={goBack}
+        right={<HeadingButton Icon={Plus} label="Add SIP" primary onPress={() => setForm({ editing: null })} />}
+        refreshControl={<RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />}
       >
-        <GlassCard elevated>
-          <Text style={[styles.totalLabel, { color: t.inkMuted }]}>Monthly Commitment</Text>
-          <Text style={[styles.totalValue, { color: t.ink }]}>{formatCompact(monthlyTotal)}</Text>
-        </GlassCard>
-
+        <SipChecklist sips={sips} payments={payments} transactions={transactions} />
         {sips.length === 0 ? (
-          <EmptyState icon={Repeat} title="No SIPs" subtitle="Track your systematic investment plans and due dates." />
+          <EmptyState icon={Repeat} title="No SIPs yet" subtitle="Add your monthly mutual fund SIPs and get a reminder before each debit." />
         ) : (
           sips.map((s) => (
-            <Pressable key={s.id} onPress={() => openEdit(s)}>
-              <GlassCard padding={16}>
-                <View style={styles.row}>
-                  <View style={styles.rowLeft}>
-                    <Text style={[styles.name, { color: t.ink }]} numberOfLines={1}>{s.name}</Text>
-                    <Text style={[styles.meta, { color: t.inkMuted }]}>
-                      Day {s.sip_day}{s.active ? "" : " · Paused"}
-                    </Text>
-                  </View>
-                  <Text style={[styles.value, { color: t.ink }]}>{formatCompact(Number(s.amount) || 0)}</Text>
-                </View>
-              </GlassCard>
-            </Pressable>
+            <View key={s.id} style={!s.active && styles.paused}>
+              <ItemCard
+                icon={<Repeat size={19} color={t.ink} strokeWidth={1.6} />}
+                title={s.name}
+                details={[
+                  ...(s.fund_name && s.fund_name !== s.name ? [{ text: s.fund_name }] : []),
+                  { text: `${ordinal(s.sip_day)} every month`, Icon: CalendarClock },
+                  { text: s.reminder_enabled ? "Reminder on" : "Reminder off", Icon: s.reminder_enabled ? Bell : BellOff },
+                ]}
+                value={formatCompact(Number(s.amount) || 0)}
+                onEdit={() => setForm({ editing: s })}
+                onDelete={() => confirmDelete(s)}
+              >
+                {!s.active && <Text style={[styles.note, { color: t.inkFaint }]}>Paused: excluded from totals and reminders</Text>}
+              </ItemCard>
+            </View>
           ))
         )}
       </Screen>
-      {formOpen && (
-        <SipForm
-          key={editing?.id ?? "new"}
-          visible={formOpen}
-          editing={editing}
-          onClose={() => setFormOpen(false)}
-        />
-      )}
+      {form && <SipForm key={form.editing?.id ?? "new"} visible editing={form.editing} onClose={() => setForm(null)} />}
     </>
   )
 }
 
 const styles = StyleSheet.create({
-  totalLabel: { fontSize: 13, fontWeight: "500" },
-  totalValue: { fontSize: 28, fontWeight: "800", letterSpacing: -0.6, marginTop: 2 },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
-  rowLeft: { flex: 1, gap: 2 },
-  name: { fontSize: 15, fontWeight: "600" },
-  meta: { fontSize: 12 },
-  value: { fontSize: 15, fontWeight: "700" },
+  paused: { opacity: 0.6 },
+  note: { fontSize: 11, marginTop: 8 },
 })

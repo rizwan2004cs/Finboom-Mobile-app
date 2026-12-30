@@ -2,6 +2,7 @@
 // spending by category, and a 6-month income vs expense comparison. Mirrors the
 // web app's /dashboard/analytics page.
 
+import { goBack } from "@/lib/go-back"
 import { useMemo } from "react"
 import { View, StyleSheet, RefreshControl } from "react-native"
 import { Text } from "@/components/ui/text"
@@ -86,7 +87,7 @@ export default function AnalyticsScreen() {
     <Screen
       title="Analytics"
       subtitle="Where your money goes"
-      onBack={() => router.back()}
+      onBack={goBack}
       refreshControl={
         <RefreshControl refreshing={status === "syncing"} onRefresh={triggerSync} tintColor={t.inkMuted} />
       }

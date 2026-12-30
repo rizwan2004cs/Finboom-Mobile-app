@@ -30,7 +30,7 @@ import {
   Landmark,
   BookOpen,
   Sparkles,
-  type LucideIcon,
+  type LucideIcon, Lightbulb
 } from "lucide-react-native"
 import { useTheme } from "@/theme"
 import { useAssistant } from "@/providers/assistant-context"
@@ -53,6 +53,7 @@ const MORE_ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/health", label: "Health", icon: Heart },
   { href: "/tools", label: "Calculators", icon: Calculator },
   { href: "/blog", label: "Blog", icon: BookOpen },
+  { href: "/features", label: "Feature Board", icon: Lightbulb },
   { href: "/profiles", label: "Profiles", icon: Users },
   { href: "/settings", label: "Settings", icon: Settings },
 ]

@@ -7,6 +7,7 @@ import * as WebBrowser from "expo-web-browser"
 import { CircleCheck } from "lucide-react-native"
 import { FONT, RADIUS, useTheme } from "@/theme"
 import { Text } from "@/components/ui/text"
+import { Zoomable } from "@/components/blog/zoomable"
 import { Diagram } from "@/components/blog/diagram"
 import { imageUrl, SITE, type Block } from "@/lib/blog/posts"
 
@@ -53,13 +54,15 @@ function Photo({ uri, alt }: { uri: string; alt?: string }) {
   const [failed, setFailed] = useState(false)
   if (failed) return null
   return (
-    <Image
-      source={{ uri }}
-      accessibilityLabel={alt}
-      style={[styles.photo, { aspectRatio: ratio ?? 16 / 9, opacity: ratio ? 1 : 0 }]}
-      onLoad={(e) => { const s = e.nativeEvent.source; setRatio(s?.width && s?.height ? s.width / s.height : 16 / 9) }}
-      onError={() => setFailed(true)}
-    />
+    <Zoomable uri={ratio ? uri : undefined} label={alt || "Photo"}>
+      <Image
+        source={{ uri }}
+        accessibilityLabel={alt}
+        style={[styles.photo, { aspectRatio: ratio ?? 16 / 9, opacity: ratio ? 1 : 0 }]}
+        onLoad={(e) => { const s = e.nativeEvent.source; setRatio(s?.width && s?.height ? s.width / s.height : 16 / 9) }}
+        onError={() => setFailed(true)}
+      />
+    </Zoomable>
   )
 }
 
@@ -81,14 +84,18 @@ function Table({ rows }: { rows: NonNullable<Block["rows"]> }) {
   )
 }
 
-export function PostBody({ body }: { body: Block[] }) {
+/** The article's main headings, for the section marker. */
+export const blockText = (b: Block) => (b.children ?? []).map((c) => c.text ?? "").join("").trim()
+export const sectionKey = (b: Block, i: number) => `${b._key ?? ""}-${i}`
+
+export function PostBody({ body, onSection }: { body: Block[]; onSection?: (key: string, y: number) => void }) {
   const t = useTheme()
   const prose = [styles.p, { color: t.inkMuted }]
   let number = 0
   return (
     <View>
       {body.map((b, i) => {
-        const key = `${b._key ?? ""}-${i}`
+        const key = sectionKey(b, i)
         number = b.listItem === "number" ? number + 1 : 0
         if (b._type === "callout") {
           return b.items?.length ? (
@@ -124,7 +131,7 @@ export function PostBody({ body }: { body: Block[] }) {
         }
         const text = (b.children ?? []).map((c) => c.text ?? "").join("")
         if (!text.trim()) return null
-        if (b.style === "h2") return <View key={key} style={[styles.h2Wrap, { borderTopColor: t.border }]}><Text style={[styles.h2, { color: t.ink }]} accessibilityRole="header">{text}</Text></View>
+        if (b.style === "h2") return <View key={key} onLayout={(e) => onSection?.(key, e.nativeEvent.layout.y)} style={[styles.h2Wrap, { borderTopColor: t.border }]}><Text style={[styles.h2, { color: t.ink }]} accessibilityRole="header">{text}</Text></View>
         if (b.style === "h3") return <Text key={key} style={[styles.h3, { color: t.ink }]} accessibilityRole="header">{text}</Text>
         if (b.style === "blockquote") return <View key={key} style={[styles.quote, { borderColor: t.border }]}><Text style={[styles.quoteText, { color: t.ink }]}>{text}</Text></View>
         return <RNText key={key} style={[prose, styles.pGap]}><Inline block={b} /></RNText>

@@ -6,6 +6,7 @@ import { Alert, RefreshControl, StyleSheet, View } from "react-native"
 import { CreditCard, Plus } from "lucide-react-native"
 import { CategoryIcon } from "@/components/category-icon"
 import { HeadingButton, Screen } from "@/components/screen"
+import { LoanInsights } from "@/components/loan-insights"
 import { LiabilityForm } from "@/components/forms/liability-form"
 import { EmptyState } from "@/components/ui/empty-state"
 import { ItemCard, StatCard, StatRow } from "@/components/ui/item-card"
@@ -80,6 +81,8 @@ export default function LiabilitiesScreen() {
           <StatCard label="Monthly EMI" value={formatCompact(emi)} />
           <StatCard label="Paid off" value={formatCompact(Math.max(0, original - total))} />
         </StatRow>
+
+        <LoanInsights liabilities={liabilities} transactions={transactions} />
 
         {liabilities.length === 0 ? (
           <EmptyState icon={CreditCard} title="No liabilities" subtitle="Track your loans and EMIs" />
