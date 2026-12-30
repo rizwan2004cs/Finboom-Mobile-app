@@ -2,18 +2,10 @@
 // keyboard-aware scrolling body, and a sticky submit (+ optional delete) footer.
 
 import { ReactNode } from "react"
-import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-  Modal,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-} from "react-native"
+import { View, StyleSheet, Modal, KeyboardAvoidingView, Platform, ScrollView } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
-import { BlurView } from "expo-blur"
 import { X } from "lucide-react-native"
 import { useTheme } from "@/theme"
 import { GlassButton } from "./glass-button"
@@ -76,7 +68,6 @@ export function FormSheet({
           ) : null}
 
           <View style={[styles.footer, { paddingBottom: insets.bottom + 12, borderTopColor: t.border }]}>
-            <BlurView intensity={30} tint={t.blurTint} style={StyleSheet.absoluteFill} />
             {onDelete && (
               <GlassButton label="Delete" variant="destructive" onPress={onDelete} style={styles.deleteBtn} />
             )}
@@ -103,12 +94,12 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: "rgba(0,0,0,0.45)",
+    backgroundColor: "rgba(12,14,17,0.45)",
   },
   kav: { flex: 1, justifyContent: "flex-end" },
   sheet: {
-    borderTopLeftRadius: 26,
-    borderTopRightRadius: 26,
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
     overflow: "hidden",
   },
   handleWrap: { alignItems: "center", paddingTop: 8 },

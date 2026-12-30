@@ -1,5 +1,7 @@
-// Theme tokens + provider for the Liquid Glass design system (parity with the
-// web app's globals.css). Resolves light/dark from the OS or a saved override.
+// Theme tokens + provider for FinBoom's "Ledger Instrument" design system, the same one the website
+// uses (see the website's DESIGN.md): flat paper, ONE slate ink with every grey being that ink at a lower
+// alpha, hairline borders, one saffron accent, mono numerals. No glass, no blur, no shadows on cards.
+// Resolves light/dark from the OS or a saved override.
 
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
 import { useColorScheme } from "react-native"
@@ -10,59 +12,82 @@ export type ColorScheme = "light" | "dark"
 
 export interface ThemeTokens {
   scheme: ColorScheme
-  /** App canvas background (behind the mesh gradient). */
+  /** Page ground (the website's --paper). */
   canvas: string
-  /** Primary text. */
+  /** Cards, sheets, rows (--surface). */
+  surface: string
+  /** Primary text and primary buttons (--ink). */
   ink: string
-  /** Secondary / muted text. */
+  /** Secondary text (--ink-64 tier). */
   inkMuted: string
-  /** Faint text. */
+  /** Tertiary text and placeholders (--ink-44 tier): the floor for any text. */
   inkFaint: string
-  /** Standard glass fill (over a BlurView). */
-  glass: string
-  /** Elevated glass fill (headers, sheets, nav). */
-  glassElevated: string
-  /** Hairline border on glass. */
+  /** Wash for hover/pressed/zebra and sunken fields (--ink-06). */
+  wash: string
+  /** 1px hairline border (--ink-12). */
   border: string
-  /** Specular highlight gradient stops. */
-  specular: [string, string, string]
+  /** Kept for older call sites: now the wash and the surface. */
+  glass: string
+  glassElevated: string
   blurTint: "light" | "dark"
+  /** Profit, surplus, on-track. Only ever on a real signed quantity. */
   positive: string
+  /** Loss, overspend, overdue. */
   negative: string
+  /** The one accent: brand, active navigation, focus. Never encodes gain or loss. */
   accent: string
 }
 
 const LIGHT: ThemeTokens = {
   scheme: "light",
-  canvas: "#f5f5f7",
-  ink: "#1d1d1f",
-  inkMuted: "#6e6e73",
-  inkFaint: "#86868b",
-  glass: "rgba(255,255,255,0.45)",
-  glassElevated: "rgba(255,255,255,0.72)",
-  border: "rgba(255,255,255,0.6)",
-  specular: ["rgba(255,255,255,0.6)", "rgba(255,255,255,0.05)", "rgba(255,255,255,0.3)"],
+  canvas: "#FBFCFD",
+  surface: "#FFFFFF",
+  ink: "#1E2A36",
+  inkMuted: "rgba(30,42,54,0.78)",
+  inkFaint: "rgba(30,42,54,0.68)",
+  wash: "rgba(30,42,54,0.06)",
+  border: "rgba(30,42,54,0.12)",
+  glass: "rgba(30,42,54,0.06)",
+  glassElevated: "#FFFFFF",
   blurTint: "light",
-  positive: "#34c759",
-  negative: "#ff3b30",
-  accent: "#0a84ff",
+  positive: "#1E7A4D",
+  negative: "#B3243B",
+  accent: "#B8560F",
 }
 
 const DARK: ThemeTokens = {
   scheme: "dark",
-  canvas: "#000000",
-  ink: "#f5f5f7",
-  inkMuted: "#98989d",
-  inkFaint: "#8e8e93",
-  glass: "rgba(38,38,40,0.55)",
-  glassElevated: "rgba(38,38,40,0.8)",
-  border: "rgba(255,255,255,0.12)",
-  specular: ["rgba(255,255,255,0.18)", "rgba(255,255,255,0.02)", "rgba(255,255,255,0.08)"],
+  canvas: "#0C0E11",
+  surface: "#14171B",
+  ink: "#E8EDF2",
+  inkMuted: "rgba(232,237,242,0.74)",
+  inkFaint: "rgba(232,237,242,0.56)",
+  wash: "rgba(232,237,242,0.06)",
+  border: "rgba(232,237,242,0.12)",
+  glass: "rgba(232,237,242,0.06)",
+  glassElevated: "#14171B",
   blurTint: "dark",
-  positive: "#30d158",
-  negative: "#ff453a",
-  accent: "#0a84ff",
+  positive: "#3DBE81",
+  negative: "#F2637E",
+  accent: "#E0873C",
 }
+
+/** Font families (loaded in the root layout). Numerals are ALWAYS mono; that is the product's signature. */
+export const FONT = {
+  regular: "Geist_400Regular",
+  medium: "Geist_500Medium",
+  semibold: "Geist_600SemiBold",
+  bold: "Geist_700Bold",
+  mono: "GeistMono_400Regular",
+  monoMedium: "GeistMono_500Medium",
+  monoSemibold: "GeistMono_600SemiBold",
+} as const
+
+/** Radius scale: cards, sheets and modals 10; inputs, buttons and rows 8; chips, pills and avatars full. */
+export const RADIUS = { card: 10, control: 8, pill: 999 } as const
+
+/** Motion: the website's easing and durations. Nothing over 300ms; never ease-in. */
+export const MOTION = { press: 120, fast: 160, base: 200, slow: 260 } as const
 
 interface ThemeContextValue {
   tokens: ThemeTokens

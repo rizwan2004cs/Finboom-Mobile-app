@@ -1,7 +1,9 @@
 // Settings — appearance (theme), display currency, security (PIN + biometric
 // lock), and account (sign out, delete account).
 
-import { View, Text, StyleSheet, Pressable, Alert } from "react-native"
+import { View, StyleSheet, Alert } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { useRouter } from "expo-router"
 import { LogOut, Trash2 } from "lucide-react-native"
 import { useAuth as useClerkAuth } from "@clerk/clerk-expo"

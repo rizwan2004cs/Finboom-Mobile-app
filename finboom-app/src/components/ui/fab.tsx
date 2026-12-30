@@ -1,7 +1,8 @@
 // Floating action button (bottom-right) used by list screens to open the add
 // form. Sits above the floating tab bar.
 
-import { Pressable, StyleSheet } from "react-native"
+import { StyleSheet } from "react-native"
+import { Pressable } from "@/components/ui/pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import * as Haptics from "expo-haptics"
 import { Plus } from "lucide-react-native"

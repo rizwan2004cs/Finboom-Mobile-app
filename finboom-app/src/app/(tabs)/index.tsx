@@ -5,7 +5,9 @@
 
 import { useState } from "react"
 import * as Haptics from "expo-haptics"
-import { View, Text, StyleSheet, RefreshControl, Pressable } from "react-native"
+import { View, StyleSheet, RefreshControl } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { useRouter } from "expo-router"
 import { Camera, ChevronRight, Plus, Receipt, type LucideIcon } from "lucide-react-native"
 import { Screen } from "@/components/screen"
@@ -22,6 +24,7 @@ import { useOfflineQuery } from "@/hooks/use-offline-query"
 import { useOffline } from "@/providers/offline-provider"
 import { useCurrency } from "@/hooks/use-currency"
 import { computeMacroAllocation, MACRO_LABELS, type AssetLike, type MacroBucket } from "@/lib/finance/portfolio"
+import { CHART_SERIES } from "@/lib/chart-palette"
 import { buildDashboard } from "@/lib/finance/dashboard"
 import { formatLedgerBalance } from "@/lib/finance/accounts"
 import type {
@@ -29,22 +32,22 @@ import type {
 } from "@/lib/types"
 
 const MACRO_HEX: Record<MacroBucket, string> = {
-  equity: "#10b981",
-  debt: "#0ea5e9",
-  gold: "#f59e0b",
-  real_estate: "#8b5cf6",
-  cash: "#94a3b8",
-  other: "#cbd5e1",
+  equity: CHART_SERIES[0],
+  debt: CHART_SERIES[1],
+  gold: CHART_SERIES[2],
+  real_estate: CHART_SERIES[3],
+  cash: CHART_SERIES[5],
+  other: CHART_SERIES[7],
 }
 
 const dueText = (days: number | null) =>
   days === null ? "" : days === 0 ? "due today" : days > 0 ? `due in ${days}d` : `${-days}d overdue`
 
-function SectionHeader({ title, onPress, link }: { title: string; onPress?: () => void; link?: string }) {
+function SectionHeader({ title, onPress, link, strong }: { title: string; onPress?: () => void; link?: string; strong?: boolean }) {
   const t = useTheme()
   return (
     <View style={styles.sectionHead}>
-      <Text style={[styles.sectionTitle, { color: t.ink }]}>{title}</Text>
+      <Text style={strong ? [styles.sectionTitleStrong, { color: t.ink }] : [styles.sectionTitle, { color: t.inkMuted }]}>{title}</Text>
       {onPress && (
         <Pressable onPress={onPress} hitSlop={8} style={styles.linkRow}>
           <Text style={[styles.link, { color: t.inkMuted }]}>{link ?? "View all"}</Text>
@@ -142,25 +145,39 @@ export default function DashboardScreen() {
         <QuickAction label="Snapshot" Icon={Camera} onPress={go("/snapshots")} />
       </View>
 
-      <GlassCard elevated>
-        <Text style={[styles.netLabel, { color: t.inkMuted }]}>Net Worth</Text>
-        <Text style={[styles.netValue, { color: t.ink }]}>{formatCompact(wealth.netWorth)}</Text>
-        {change !== null && (
-          <Text style={[styles.change, { color: change >= 0 ? t.positive : t.negative }]}>
-            {change >= 0 ? "▲" : "▼"} {Math.abs(change).toFixed(1)}% from last month
+      <GlassCard padding={0}>
+        <View style={styles.netTop}>
+          <Text mono style={[styles.eyebrow, { color: t.inkFaint }]}>NET WORTH</Text>
+          <Text mono style={[styles.netValue, { color: t.ink }]} adjustsFontSizeToFit numberOfLines={1}>
+            {formatCompact(wealth.netWorth)}
           </Text>
-        )}
-        {trend.length >= 2 && <LineChart data={trend} height={120} color={t.positive} />}
-        <View style={styles.statRow}>
-          <Stat label="Total assets" value={formatCompact(wealth.totalAssets)} tone="positive" />
-          <Stat label="Liabilities" value={formatCompact(wealth.totalLiabilities)} tone="negative" />
+          {change !== null && (
+            <Text mono style={[styles.change, { color: change >= 0 ? t.positive : t.negative }]}>
+              {change >= 0 ? "▲ +" : "▼ −"}{Math.abs(change).toFixed(1)}% from last month
+            </Text>
+          )}
+          {trend.length >= 2 && <LineChart data={trend} height={96} color={t.ink} />}
         </View>
-        <Text style={[styles.breakdown, { color: t.inkMuted }]}>
-          {formatCompact(wealth.investments)} in {d.investmentCount} investments · {formatCompact(wealth.cashAndBank)} cash &amp; bank
-        </Text>
-        <Text style={[styles.breakdown, { color: t.inkMuted }]}>
-          {d.loanCount} active loans · {formatCompact(d.cardDuesShown)} card dues
-        </Text>
+        <View style={[styles.split, { borderTopColor: t.border }]}>
+          <View style={[styles.splitCell, { borderRightColor: t.border, borderRightWidth: 1 }]}>
+            <Text mono style={[styles.eyebrow, { color: t.inkFaint }]}>TOTAL ASSETS</Text>
+            <Text mono style={[styles.splitValue, { color: t.ink }]} adjustsFontSizeToFit numberOfLines={1}>
+              {formatCompact(wealth.totalAssets)}
+            </Text>
+            <Text style={[styles.splitSub, { color: t.inkFaint }]} numberOfLines={2}>
+              {formatCompact(wealth.investments)} in {d.investmentCount} investments · {formatCompact(wealth.cashAndBank)} cash &amp; bank
+            </Text>
+          </View>
+          <View style={styles.splitCell}>
+            <Text mono style={[styles.eyebrow, { color: t.inkFaint }]}>LIABILITIES</Text>
+            <Text mono style={[styles.splitValue, { color: t.ink }]} adjustsFontSizeToFit numberOfLines={1}>
+              {formatCompact(wealth.totalLiabilities)}
+            </Text>
+            <Text style={[styles.splitSub, { color: t.inkFaint }]} numberOfLines={2}>
+              {d.loanCount} active loans · {formatCompact(d.cardDuesShown)} card dues
+            </Text>
+          </View>
+        </View>
       </GlassCard>
 
       {d.cashAccounts.length > 0 && (
@@ -233,7 +250,7 @@ export default function DashboardScreen() {
       )}
 
       <GlassCard>
-        <SectionHeader title="Asset Allocation" onPress={go("/assets")} link="Manage" />
+        <SectionHeader strong title="Asset Allocation" onPress={go("/assets")} link="Manage" />
         {macro.length === 0 ? (
           <Text style={[styles.empty, { color: t.inkFaint }]}>Add assets to see your allocation.</Text>
         ) : (
@@ -260,7 +277,7 @@ export default function DashboardScreen() {
       </GlassCard>
 
       <GlassCard>
-        <SectionHeader title="Spending This Month" onPress={go("/transactions")} link="All transactions" />
+        <SectionHeader strong title="Spending This Month" onPress={go("/transactions")} link="All transactions" />
         {spend.total === 0 ? (
           <Text style={[styles.empty, { color: t.inkFaint }]}>No spending logged yet this month.</Text>
         ) : (
@@ -283,7 +300,7 @@ export default function DashboardScreen() {
 
       {d.goals.length > 0 && (
         <GlassCard>
-          <SectionHeader title="Goals Progress" onPress={go("/goals")} />
+          <SectionHeader strong title="Goals Progress" onPress={go("/goals")} />
           {d.goals.map(({ goal, progress }) => (
             <View key={goal.id} style={styles.goal}>
               <View style={styles.goalTop}>
@@ -309,16 +326,21 @@ const styles = StyleSheet.create({
   qaRow: { flexDirection: "row", gap: 10 },
   qa: { flex: 1, alignItems: "center", gap: 6, paddingVertical: 12, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth },
   qaLabel: { fontSize: 12, fontWeight: "500" },
-  netLabel: { fontSize: 13, fontWeight: "500" },
-  netValue: { fontSize: 38, fontWeight: "800", letterSpacing: -1, marginTop: 2 },
-  change: { fontSize: 13, fontWeight: "600", marginTop: 4, marginBottom: 4 },
-  breakdown: { fontSize: 12, marginTop: 8 },
+  netTop: { padding: 16, gap: 6 },
+  eyebrow: { fontSize: 11, letterSpacing: 0.9 },
+  netValue: { fontSize: 44, fontWeight: "400", letterSpacing: -1.2 },
+  split: { flexDirection: "row", borderTopWidth: 1 },
+  splitCell: { flex: 1, padding: 16, gap: 4 },
+  splitValue: { fontSize: 22, fontWeight: "400", letterSpacing: -0.4 },
+  splitSub: { fontSize: 12, lineHeight: 16 },
+  change: { fontSize: 12, fontWeight: "500", marginBottom: 6 },
   statRow: { flexDirection: "row", justifyContent: "space-between", marginTop: 16, gap: 16 },
   sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
-  sectionTitle: { fontSize: 16, fontWeight: "700" },
+  sectionTitle: { fontSize: 14, fontWeight: "500" },
+  sectionTitleStrong: { fontSize: 17, fontWeight: "600", letterSpacing: -0.2 },
   linkRow: { flexDirection: "row", alignItems: "center", gap: 2 },
   link: { fontSize: 12, fontWeight: "500" },
-  bigValue: { fontSize: 26, fontWeight: "800", letterSpacing: -0.6, marginBottom: 6 },
+  bigValue: { fontSize: 26, fontWeight: "600", letterSpacing: -0.5, marginBottom: 6 },
   more: { fontSize: 12, marginTop: 4 },
   line: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, paddingVertical: 6 },
   lineLeft: { flex: 1, gap: 1 },

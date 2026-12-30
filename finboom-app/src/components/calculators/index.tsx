@@ -3,7 +3,9 @@
 // per tool slug, selected by <CalculatorWidget slug=... />.
 
 import { useMemo, useState } from "react"
-import { View, Text, Pressable, StyleSheet } from "react-native"
+import { View, StyleSheet } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { GlassCard } from "@/components/ui/glass-card"
 import { Field, TextField, Segmented } from "@/components/ui/field"
 import { useTheme } from "@/theme"

@@ -2,7 +2,9 @@
 // assets/liabilities (refreshing today's if it exists); tap a row to delete.
 
 import { useState } from "react"
-import { View, Text, StyleSheet, RefreshControl, Pressable, Alert } from "react-native"
+import { View, StyleSheet, RefreshControl, Alert } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { useRouter } from "expo-router"
 import { Camera } from "lucide-react-native"
 import { Screen } from "@/components/screen"

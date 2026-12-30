@@ -1,7 +1,9 @@
 // Transactions ("Track") list with full CRUD: tap a row to edit, FAB to add.
 
 import { useState } from "react"
-import { View, Text, StyleSheet, RefreshControl, Pressable } from "react-native"
+import { View, StyleSheet, RefreshControl } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { ArrowUpDown } from "lucide-react-native"
 import { Screen } from "@/components/screen"
 import { GlassCard } from "@/components/ui/glass-card"

@@ -1,6 +1,7 @@
 // Reusable empty-state block for list screens.
 
-import { View, Text, StyleSheet } from "react-native"
+import { View, StyleSheet } from "react-native"
+import { Text } from "@/components/ui/text"
 import { useTheme } from "@/theme"
 import type { LucideIcon } from "lucide-react-native"
 

@@ -3,7 +3,9 @@
 // fingerprint switch.
 
 import { useEffect, useState } from "react"
-import { View, Text, Pressable, StyleSheet, Modal } from "react-native"
+import { View, StyleSheet, Modal } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { X } from "lucide-react-native"
 import { useTheme } from "@/theme"

@@ -1,7 +1,8 @@
 // Horizontal bar chart (RN views) for category breakdowns like spending. Each
 // bar is scaled to the largest value in the set.
 
-import { View, Text, StyleSheet } from "react-native"
+import { View, StyleSheet } from "react-native"
+import { Text } from "@/components/ui/text"
 import { useTheme } from "@/theme"
 
 export interface BarDatum {

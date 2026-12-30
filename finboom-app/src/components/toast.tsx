@@ -1,8 +1,10 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from "react"
-import { View, Text, Pressable, StyleSheet, useColorScheme } from "react-native"
+import { View, StyleSheet } from "react-native"
+import { Text } from "@/components/ui/text"
+import { useTheme } from "@/theme"
+import { Pressable } from "@/components/ui/pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { CheckCircle2, AlertTriangle, Info, X } from "lucide-react-native"
-import { BlurView } from "expo-blur"
 
 type ToastType = "success" | "error" | "info"
 
@@ -33,40 +35,24 @@ export function useToast(): ToastContextValue {
   return useContext(ToastContext) ?? NOOP
 }
 
-const ICON_COLOR: Record<ToastType, string> = {
-  success: "#34c759",
-  error: "#ff3b30",
-  info: "#0a84ff",
-}
-
 function ToastIcon({ type }: { type: ToastType }) {
-  const color = ICON_COLOR[type]
+  const t = useTheme()
+  const color = type === "success" ? t.positive : type === "error" ? t.negative : t.inkMuted
   if (type === "success") return <CheckCircle2 size={18} color={color} />
   if (type === "error") return <AlertTriangle size={18} color={color} />
   return <Info size={18} color={color} />
 }
 
 function ToastCard({ toast, onClose }: Readonly<{ toast: ToastItemData; onClose: () => void }>) {
-  const dark = useColorScheme() === "dark"
+  const t = useTheme()
   return (
-    <View style={styles.card} accessibilityLiveRegion="polite">
-      <BlurView
-        intensity={60}
-        tint={dark ? "dark" : "light"}
-        style={StyleSheet.absoluteFill}
-      />
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          { backgroundColor: dark ? "rgba(38,38,40,0.6)" : "rgba(255,255,255,0.6)" },
-        ]}
-      />
+    <View style={[styles.card, { backgroundColor: t.surface, borderColor: t.border }]} accessibilityLiveRegion="polite">
       <ToastIcon type={toast.type} />
-      <Text style={[styles.message, { color: dark ? "#fff" : "#1d1d1f" }]} numberOfLines={3}>
+      <Text style={[styles.message, { color: t.ink }]} numberOfLines={3}>
         {toast.message}
       </Text>
       <Pressable onPress={onClose} hitSlop={8} accessibilityLabel="Dismiss">
-        <X size={15} color="#86868b" />
+        <X size={15} color={t.inkFaint} />
       </Pressable>
     </View>
   )
@@ -129,15 +115,13 @@ const styles = StyleSheet.create({
     maxWidth: 380,
     paddingHorizontal: 16,
     paddingVertical: 12,
-    borderRadius: 18,
-    overflow: "hidden",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(255,255,255,0.4)",
-    shadowColor: "#000",
-    shadowOpacity: 0.18,
-    shadowRadius: 16,
+    borderRadius: 10,
+    borderWidth: 1,
+    shadowColor: "#1E2A36",
+    shadowOpacity: 0.14,
+    shadowRadius: 12,
     shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
+    elevation: 4,
   },
   message: {
     flex: 1,

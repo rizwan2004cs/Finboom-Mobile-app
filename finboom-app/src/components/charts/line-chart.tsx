@@ -2,7 +2,7 @@
 // snapshots). Auto-scales to the data range and the available width.
 
 import { View, StyleSheet, useWindowDimensions } from "react-native"
-import Svg, { Path, Circle, Defs, LinearGradient, Stop } from "react-native-svg"
+import Svg, { Path, Circle } from "react-native-svg"
 import { useTheme } from "@/theme"
 
 export function LineChart({
@@ -44,14 +44,7 @@ export function LineChart({
   return (
     <View style={styles.wrap}>
       <Svg width={w} height={height}>
-        <Defs>
-          <LinearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
-            <Stop offset="0" stopColor={stroke} stopOpacity={0.28} />
-            <Stop offset="1" stopColor={stroke} stopOpacity={0} />
-          </LinearGradient>
-        </Defs>
-        <Path d={area} fill="url(#areaFill)" />
-        <Path d={line} stroke={stroke} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+        <Path d={line} stroke={stroke} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
         <Circle
           cx={points[points.length - 1].x}
           cy={points[points.length - 1].y}

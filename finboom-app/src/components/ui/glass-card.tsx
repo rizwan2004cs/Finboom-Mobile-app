@@ -1,12 +1,12 @@
-// Liquid Glass card — frosted blur + glass tint + specular highlight, matching
-// the web app's `.glass` / `.glass-elevated` surfaces.
+// The card. File and export names are kept from the old glass design so existing screens import it
+// unchanged, but it is now the website's flat card: a white (or dark) surface, a 1px ink-12 hairline,
+// 10px corners. No blur, no gradient, no shadow. Depth is the hairline and whitespace.
 
-import { View, StyleSheet, type ViewProps, type ViewStyle } from "react-native"
-import { BlurView } from "expo-blur"
-import { LinearGradient } from "expo-linear-gradient"
-import { useTheme } from "@/theme"
+import { View, type ViewProps, type ViewStyle } from "react-native"
+import { RADIUS, useTheme } from "@/theme"
 
 interface GlassCardProps extends ViewProps {
+  /** Accepted for older call sites; the ledger has no elevation. */
   elevated?: boolean
   radius?: number
   padding?: number
@@ -15,49 +15,20 @@ interface GlassCardProps extends ViewProps {
 
 export function GlassCard({
   children,
-  elevated = false,
-  radius = 20,
-  padding = 20,
+  radius = RADIUS.card,
+  padding = 16,
   style,
   contentStyle,
+  elevated: _elevated,
   ...rest
 }: GlassCardProps) {
   const t = useTheme()
   return (
     <View
-      style={[styles.wrap, { borderRadius: radius, borderColor: t.border }, style]}
+      style={[{ backgroundColor: t.surface, borderColor: t.border, borderWidth: 1, borderRadius: radius, padding }, style]}
       {...rest}
     >
-      <BlurView
-        intensity={elevated ? 60 : 24}
-        tint={t.blurTint}
-        style={StyleSheet.absoluteFill}
-      />
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          { backgroundColor: elevated ? t.glassElevated : t.glass },
-        ]}
-      />
-      <LinearGradient
-        colors={t.specular}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-        pointerEvents="none"
-      />
-      <View style={[{ padding }, contentStyle]}>{children}</View>
+      <View style={contentStyle}>{children}</View>
     </View>
   )
 }
-
-const styles = StyleSheet.create({
-  wrap: {
-    overflow: "hidden",
-    borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: "#000",
-    shadowOpacity: 0.06,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 2 },
-  },
-})

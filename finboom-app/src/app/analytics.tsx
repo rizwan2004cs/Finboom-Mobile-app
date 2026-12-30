@@ -3,7 +3,8 @@
 // web app's /dashboard/analytics page.
 
 import { useMemo } from "react"
-import { View, Text, StyleSheet, RefreshControl } from "react-native"
+import { View, StyleSheet, RefreshControl } from "react-native"
+import { Text } from "@/components/ui/text"
 import { useRouter } from "expo-router"
 import { TrendingUp } from "lucide-react-native"
 import { Screen } from "@/components/screen"
@@ -20,13 +21,10 @@ import { useOffline } from "@/providers/offline-provider"
 import { useCurrency } from "@/hooks/use-currency"
 import { computeClassAllocation, type AssetLike } from "@/lib/finance/portfolio"
 import { EXPENSE_CATEGORIES } from "@/lib/constants"
+import { CHART_SERIES } from "@/lib/chart-palette"
 import type { Asset, Transaction, Snapshot } from "@/lib/types"
 
-const PALETTE = [
-  "#10b981", "#0ea5e9", "#f59e0b", "#8b5cf6", "#ef4444",
-  "#14b8a6", "#6366f1", "#ec4899", "#84cc16", "#f97316",
-  "#06b6d4", "#a855f7",
-]
+const PALETTE = [...CHART_SERIES]
 
 const CATEGORY_LABEL = Object.fromEntries(EXPENSE_CATEGORIES.map((c) => [c.id, c.label]))
 

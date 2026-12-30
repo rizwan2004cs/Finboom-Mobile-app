@@ -1,7 +1,8 @@
 // Donut/pie chart built on react-native-svg. Renders proportional arcs from a
 // list of {value, color} slices, with an optional center label.
 
-import { View, Text, StyleSheet } from "react-native"
+import { View, StyleSheet } from "react-native"
+import { Text } from "@/components/ui/text"
 import Svg, { Circle, G } from "react-native-svg"
 import { useTheme } from "@/theme"
 

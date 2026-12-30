@@ -2,6 +2,8 @@ import "react-native-gesture-handler"
 import "@/global.css"
 
 import { useEffect } from "react"
+import { useFonts, Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold } from "@expo-google-fonts/geist"
+import { GeistMono_400Regular, GeistMono_500Medium, GeistMono_600SemiBold } from "@expo-google-fonts/geist-mono"
 import { View, ActivityIndicator, StyleSheet } from "react-native"
 import { Stack, useRouter, useSegments } from "expo-router"
 import { StatusBar } from "expo-status-bar"
@@ -13,6 +15,10 @@ import { useAuth } from "@/hooks/use-auth"
 import { useTheme } from "@/theme"
 
 function RootNavigator() {
+  const [fontsLoaded] = useFonts({
+    Geist_400Regular, Geist_500Medium, Geist_600SemiBold, Geist_700Bold,
+    GeistMono_400Regular, GeistMono_500Medium, GeistMono_600SemiBold,
+  })
   const { isLoaded, isSignedIn } = useAuth()
   const segments = useSegments()
   const router = useRouter()
@@ -28,7 +34,7 @@ function RootNavigator() {
     }
   }, [isLoaded, isSignedIn, segments, router])
 
-  if (!isLoaded) {
+  if (!isLoaded || !fontsLoaded) {
     return (
       <View style={[styles.splash, { backgroundColor: t.canvas }]}>
         <ActivityIndicator color={t.ink} />

@@ -3,10 +3,11 @@
 // MobileBottomNav (tabs: Home / Assets / Track / Loans + More sheet grid).
 
 import { useState } from "react"
-import { View, Text, Pressable, StyleSheet, Modal } from "react-native"
+import { View, StyleSheet, Modal } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useRouter } from "expo-router"
-import { BlurView } from "expo-blur"
 import * as Haptics from "expo-haptics"
 import type { BottomTabBarProps } from "expo-router/js-tabs"
 import {
@@ -75,47 +76,50 @@ export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
 
   return (
     <>
-      <View style={[styles.askWrap, { bottom: insets.bottom + 84 }]} pointerEvents="box-none">
+      <View style={[styles.askWrap, { bottom: insets.bottom + 72 }]} pointerEvents="box-none">
         <Pressable
           onPress={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {})
             assistant.open()
           }}
-          style={[styles.ask, { backgroundColor: t.glassElevated, borderColor: t.border }]}
+          style={[styles.ask, { backgroundColor: t.surface, borderColor: t.border }]}
           accessibilityRole="button"
           accessibilityLabel="Ask FinBoom"
         >
-          <BlurView intensity={50} tint={t.blurTint} style={StyleSheet.absoluteFill} />
-          <Sparkles size={16} color={t.ink} strokeWidth={1.8} />
+          <Sparkles size={16} color={t.accent} strokeWidth={1.8} />
           <Text style={[styles.askText, { color: t.ink }]}>Ask FinBoom…</Text>
         </Pressable>
       </View>
-      <View style={[styles.host, { paddingBottom: insets.bottom + 10 }]} pointerEvents="box-none">
-        <View style={[styles.bar, { borderColor: t.border }]}>
-          <BlurView intensity={60} tint={t.blurTint} style={StyleSheet.absoluteFill} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: t.glassElevated }]} />
-          <View style={styles.barRow}>
-            {TABS.map((tab) => {
-              const active = activeName === tab.name
-              const Icon = tab.icon
-              return (
-                <Pressable key={tab.name} style={styles.item} onPress={() => go(tab.name)}>
-                  <Icon
-                    size={22}
-                    color={active ? t.ink : t.inkFaint}
-                    strokeWidth={active ? 2.2 : 1.6}
-                  />
-                  <Text style={[styles.label, { color: active ? t.ink : t.inkFaint }]}>
-                    {tab.label}
-                  </Text>
-                </Pressable>
-              )
-            })}
-            <Pressable style={styles.item} onPress={() => setSheetOpen(true)}>
-              <MoreHorizontal size={22} color={t.inkFaint} strokeWidth={1.6} />
-              <Text style={[styles.label, { color: t.inkFaint }]}>More</Text>
-            </Pressable>
-          </View>
+      <View style={[styles.host, { paddingBottom: insets.bottom, backgroundColor: t.surface, borderTopColor: t.border }]}>
+        <View style={styles.barRow}>
+          {TABS.map((tab) => {
+            const active = activeName === tab.name
+            const Icon = tab.icon
+            return (
+              <Pressable
+                key={tab.name}
+                style={styles.item}
+                onPress={() => go(tab.name)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={tab.label}
+                pressScale={0.94}
+              >
+                <Icon size={22} color={active ? t.accent : t.inkFaint} strokeWidth={active ? 2 : 1.6} />
+                <Text style={[styles.label, { color: active ? t.accent : t.inkFaint }]}>{tab.label}</Text>
+              </Pressable>
+            )
+          })}
+          <Pressable
+            style={styles.item}
+            onPress={() => setSheetOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="More"
+            pressScale={0.94}
+          >
+            <MoreHorizontal size={22} color={t.inkFaint} strokeWidth={1.6} />
+            <Text style={[styles.label, { color: t.inkFaint }]}>More</Text>
+          </Pressable>
         </View>
       </View>
 
@@ -142,7 +146,7 @@ export function CustomTabBar({ state, navigation }: BottomTabBarProps) {
               return (
                 <Pressable
                   key={item.href}
-                  style={[styles.gridItem, { backgroundColor: t.glass, borderColor: t.border }]}
+                  style={[styles.gridItem, { backgroundColor: t.surface, borderColor: t.border }]}
                   onPress={() => openMore(item.href)}
                 >
                   <Icon size={22} color={t.ink} strokeWidth={1.6} />
@@ -164,44 +168,19 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 8,
     paddingHorizontal: 16,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: StyleSheet.hairlineWidth,
-    overflow: "hidden",
+    height: 40,
+    borderRadius: 999,
+    borderWidth: 1,
   },
   askText: { fontSize: 13, fontWeight: "600" },
-  host: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingHorizontal: 16,
-    alignItems: "center",
-  },
-  bar: {
-    width: "100%",
-    maxWidth: 460,
-    borderRadius: 28,
-    overflow: "hidden",
-    borderWidth: StyleSheet.hairlineWidth,
-    shadowColor: "#000",
-    shadowOpacity: 0.12,
-    shadowRadius: 20,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 8,
-  },
-  barRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-around",
-    paddingVertical: 10,
-  },
-  item: { alignItems: "center", gap: 3, minWidth: 56 },
-  label: { fontSize: 10, fontWeight: "600" },
-  backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)" },
+  host: { position: "absolute", left: 0, right: 0, bottom: 0, borderTopWidth: 1 },
+  barRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-around", paddingTop: 8, paddingBottom: 8 },
+  item: { alignItems: "center", justifyContent: "center", gap: 3, minWidth: 64, minHeight: 48 },
+  label: { fontSize: 11, fontWeight: "500" },
+  backdrop: { flex: 1, backgroundColor: "rgba(12,14,17,0.45)" },
   sheet: {
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
     paddingHorizontal: 16,
   },
   sheetHandle: { alignItems: "center", paddingTop: 8 },
@@ -229,8 +208,8 @@ const styles = StyleSheet.create({
   gridItem: {
     width: "31%",
     aspectRatio: 1,
-    borderRadius: 18,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 10,
+    borderWidth: 1,
     alignItems: "center",
     justifyContent: "center",
     gap: 8,

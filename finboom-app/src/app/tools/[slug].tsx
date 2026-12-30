@@ -1,7 +1,8 @@
 // Calculator detail. Renders the live interactive calculator (lib/finance/
 // calculators) plus the tool's intro + FAQs from the registry.
 
-import { Text, StyleSheet, View } from "react-native"
+import { StyleSheet, View } from "react-native"
+import { Text } from "@/components/ui/text"
 import { useRouter, useLocalSearchParams } from "expo-router"
 import { Screen } from "@/components/screen"
 import { GlassCard } from "@/components/ui/glass-card"

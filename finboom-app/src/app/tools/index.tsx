@@ -1,7 +1,9 @@
 // Calculators index — lists every public tool from the registry. Tapping a tool
 // opens its detail/calculator screen. Mirrors the web /tools grid.
 
-import { Text, StyleSheet, Pressable } from "react-native"
+import { StyleSheet } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { useRouter } from "expo-router"
 import { Screen } from "@/components/screen"
 import { GlassCard } from "@/components/ui/glass-card"

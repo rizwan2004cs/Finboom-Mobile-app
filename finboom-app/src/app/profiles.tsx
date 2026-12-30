@@ -1,7 +1,9 @@
 // Profiles — switch between personal/family/business views or add a new one.
 
 import { useState } from "react"
-import { View, Text, StyleSheet, Pressable } from "react-native"
+import { View, StyleSheet } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { useRouter } from "expo-router"
 import { Check, Plus, Users } from "lucide-react-native"
 import { Screen } from "@/components/screen"

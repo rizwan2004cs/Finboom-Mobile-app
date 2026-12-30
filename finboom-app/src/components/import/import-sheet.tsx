@@ -4,15 +4,9 @@
 // preview -> done.
 
 import { useState, useCallback, useMemo } from "react"
-import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-  Modal,
-  ScrollView,
-  ActivityIndicator,
-} from "react-native"
+import { View, StyleSheet, Modal, ScrollView, ActivityIndicator } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import * as DocumentPicker from "expo-document-picker"
 import * as FileSystem from "expo-file-system/legacy"

@@ -3,12 +3,13 @@
 // avatar (tap for settings). The per-screen `right` slot sits before them.
 
 import { useState } from "react"
-import { View, Text, Pressable, StyleSheet, ActivityIndicator, Image } from "react-native"
+import { View, StyleSheet, ActivityIndicator, Image } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { useRouter } from "expo-router"
 import { Bell, ChevronDown, ChevronLeft, Moon, RefreshCw, Sun } from "lucide-react-native"
 import * as Haptics from "expo-haptics"
-import { BlurView } from "expo-blur"
 import { useTheme, useThemePreference } from "@/theme"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
@@ -46,9 +47,7 @@ export function TopBar({
   }
 
   return (
-    <View style={{ paddingTop: insets.top }}>
-      <BlurView intensity={40} tint={t.blurTint} style={StyleSheet.absoluteFill} />
-      <View style={[StyleSheet.absoluteFill, { backgroundColor: t.glassElevated }]} />
+    <View style={{ paddingTop: insets.top, backgroundColor: t.surface }}>
       <View style={[styles.row, { borderBottomColor: t.border }]}>
         <View style={styles.left}>
           {onBack && (
@@ -133,7 +132,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     paddingHorizontal: 16,
     gap: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
   },
   left: { flexDirection: "row", alignItems: "center", gap: 4, flex: 1, minWidth: 0 },
   backBtn: { marginLeft: -8 },

@@ -2,7 +2,9 @@
 // button use FormSheet instead.
 
 import type { ReactNode } from "react"
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native"
+import { Modal, ScrollView, StyleSheet, View } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import { X } from "lucide-react-native"
 import { useTheme } from "@/theme"
@@ -50,9 +52,9 @@ export function Sheet({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(0,0,0,0.45)" },
+  backdrop: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(12,14,17,0.45)" },
   bottom: { flex: 1, justifyContent: "flex-end" },
-  sheet: { borderTopLeftRadius: 26, borderTopRightRadius: 26, maxHeight: "80%", overflow: "hidden" },
+  sheet: { borderTopLeftRadius: 10, borderTopRightRadius: 10, maxHeight: "80%", overflow: "hidden" },
   handleWrap: { alignItems: "center", paddingTop: 8 },
   handle: { width: 36, height: 4, borderRadius: 2, opacity: 0.5 },
   header: {

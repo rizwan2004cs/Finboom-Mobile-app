@@ -3,7 +3,9 @@
 // finance helpers, so the numbers are identical to the website's Cash & Bank page.
 
 import { useState } from "react"
-import { View, Text, StyleSheet, RefreshControl, Pressable, Alert } from "react-native"
+import { View, StyleSheet, RefreshControl, Alert } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { useQueryClient } from "@tanstack/react-query"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { ArrowLeftRight, CreditCard, Landmark, Pencil, SlidersHorizontal, Trash2, type LucideIcon } from "lucide-react-native"

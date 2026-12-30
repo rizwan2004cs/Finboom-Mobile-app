@@ -2,15 +2,10 @@
 // segmented control, selectable chip grid, and a switch row.
 
 import { ReactNode } from "react"
-import {
-  View,
-  Text,
-  TextInput,
-  Pressable,
-  StyleSheet,
-  type KeyboardTypeOptions,
-} from "react-native"
-import { useTheme } from "@/theme"
+import { View, TextInput, StyleSheet, type KeyboardTypeOptions } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
+import { FONT, RADIUS, useTheme } from "@/theme"
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   const t = useTheme()
@@ -45,7 +40,7 @@ export function TextField({
     <TextInput
       style={[
         styles.input,
-        { color: t.ink, backgroundColor: t.glass, borderColor: t.border },
+        { color: t.ink, backgroundColor: t.surface, borderColor: t.border, fontFamily: big ? FONT.monoSemibold : FONT.regular },
         multiline && styles.multiline,
         big && styles.big,
       ]}

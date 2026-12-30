@@ -2,7 +2,9 @@
 // come from the offline store.
 
 import { useState } from "react"
-import { View, Text, StyleSheet, RefreshControl, Pressable } from "react-native"
+import { View, StyleSheet, RefreshControl } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { Wallet, Upload } from "lucide-react-native"
 import { Screen } from "@/components/screen"
 import { GlassCard } from "@/components/ui/glass-card"

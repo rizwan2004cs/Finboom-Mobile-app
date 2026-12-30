@@ -1,9 +1,8 @@
-// Standard screen scaffold: mesh background + top bar + scrollable content area
+// Standard screen scaffold: paper ground + top bar + scrollable content area
 // sized to clear the floating tab bar. Used by every dashboard screen.
 
 import { View, ScrollView, StyleSheet, type ScrollViewProps } from "react-native"
 import { useTheme } from "@/theme"
-import { MeshBackground } from "./mesh-background"
 import { TopBar } from "./top-bar"
 
 export function Screen({
@@ -26,7 +25,6 @@ export function Screen({
   const t = useTheme()
   return (
     <View style={[styles.root, { backgroundColor: t.canvas }]}>
-      <MeshBackground />
       <TopBar title={title} onBack={onBack} right={right} />
       {scroll ? (
         <ScrollView
@@ -49,6 +47,6 @@ const styles = StyleSheet.create({
   content: {
     padding: 16,
     paddingBottom: 120,
-    gap: 14,
+    gap: 12,
   },
 })

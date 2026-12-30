@@ -2,9 +2,9 @@
 // Undo on each receipt. Full-height sheet with the keyboard handled.
 
 import { useEffect, useRef, useState } from "react"
-import {
-  ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
-} from "react-native"
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, TextInput, View } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { useSafeAreaInsets } from "react-native-safe-area-context"
 import * as Haptics from "expo-haptics"
 import { ArrowUp, Plus, Sparkles, Undo2, X } from "lucide-react-native"

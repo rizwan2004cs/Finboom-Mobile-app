@@ -3,7 +3,8 @@
 // computed by the ported computeWealthCheck engine. Mirrors the web health page.
 
 import { useEffect, useMemo, useState } from "react"
-import { View, Text, StyleSheet } from "react-native"
+import { View, StyleSheet } from "react-native"
+import { Text } from "@/components/ui/text"
 import { useRouter } from "expo-router"
 import { Screen } from "@/components/screen"
 import { GlassCard } from "@/components/ui/glass-card"

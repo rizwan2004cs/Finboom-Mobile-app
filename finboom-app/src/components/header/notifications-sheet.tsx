@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from "react-native"
+import { StyleSheet, View } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import {
   AlertTriangle, ArrowUpRight, Bell, Check, HandCoins, Repeat, Target, Trash2, Wallet, type LucideIcon,
 } from "lucide-react-native"

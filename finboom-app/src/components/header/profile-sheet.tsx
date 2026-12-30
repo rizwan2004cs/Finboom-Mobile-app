@@ -1,4 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from "react-native"
+import { StyleSheet, View } from "react-native"
+import { Text } from "@/components/ui/text"
+import { Pressable } from "@/components/ui/pressable"
 import { useRouter } from "expo-router"
 import { Check, Users } from "lucide-react-native"
 import * as Haptics from "expo-haptics"
