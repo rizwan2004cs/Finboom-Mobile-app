@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { FormSheet } from "@/components/ui/form-sheet"
-import { ChipGrid, Field, TextField } from "@/components/ui/field"
+import { DateInput, Dropdown, Field, TextField } from "@/components/ui/field"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { isValidISODate, todayLocalISO } from "@/lib/accounts/account-actions"
@@ -62,17 +62,17 @@ export function StatementForm({ accounts, accountId: initial = "", onClose }: { 
   return (
     <FormSheet visible onClose={onClose} title="Download Statement" submitLabel="Create PDF" submitting={busy} onSubmit={onSubmit} error={error}>
       <Field label="Account">
-        <ChipGrid
+        <Dropdown
           options={[{ id: "", label: "All transactions" }, ...accounts.map((a) => ({ id: a.id, label: isCreditCard(a) ? `${a.name} (card)` : a.name }))]}
           value={accountId}
           onChange={setAccountId}
         />
       </Field>
-      <Field label="Duration"><ChipGrid options={PRESETS} value={preset} onChange={setPreset} /></Field>
+      <Field label="Duration"><Dropdown options={PRESETS} value={preset} onChange={setPreset} /></Field>
       {preset === "custom" && (
         <>
-          <Field label="From" hint="Format: YYYY-MM-DD"><TextField value={customFrom} onChangeText={setCustomFrom} placeholder="2026-12-01" /></Field>
-          <Field label="To" hint="Format: YYYY-MM-DD"><TextField value={customTo} onChangeText={setCustomTo} placeholder="2026-12-31" /></Field>
+          <Field label="From"><DateInput value={customFrom} onChange={setCustomFrom} /></Field>
+          <Field label="To"><DateInput value={customTo} onChange={setCustomTo} /></Field>
         </>
       )}
     </FormSheet>

@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { FormSheet } from "@/components/ui/form-sheet"
-import { Field, TextField, Segmented } from "@/components/ui/field"
+import { DateInput, Field, TextField, Segmented } from "@/components/ui/field"
 import { useToast } from "@/components/toast"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
@@ -108,8 +108,8 @@ export function AccountForm({
           keyboardType="decimal-pad"
         />
       </Field>
-      <Field label="As-of date" hint="Format: YYYY-MM-DD. Transactions before this date are not counted.">
-        <TextField value={form.openingDate} onChangeText={(v) => set({ openingDate: v })} placeholder="2026-01-01" />
+      <Field label="As-of date" hint="Transactions before this date are not counted.">
+        <DateInput value={form.openingDate} onChange={(v) => set({ openingDate: v })} />
       </Field>
       {isCard && (
         <>

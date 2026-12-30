@@ -8,7 +8,7 @@ import { Lock } from "lucide-react-native"
 import { Screen } from "@/components/screen"
 import { useToast } from "@/components/toast"
 import { EmptyState } from "@/components/ui/empty-state"
-import { ChipGrid, Field, TextField } from "@/components/ui/field"
+import { Dropdown, Field, TextField } from "@/components/ui/field"
 import { GlassButton } from "@/components/ui/glass-button"
 import { RADIUS } from "@/theme"
 import { useBlogAdmin } from "@/hooks/use-blog-admin"
@@ -101,7 +101,7 @@ export default function NewPostScreen() {
       <GlassButton label={busy === "generate" ? "Writing..." : "Draft with AI"} fullWidth loading={busy === "generate"} disabled={!!busy || !topic.trim()} onPress={generate} />
       {draft.heroImageUrl ? <Image source={{ uri: draft.heroImageUrl }} accessibilityLabel={draft.heroImageAlt} style={styles.hero} /> : null}
       <Field label="Title"><TextField value={draft.title} onChangeText={(title) => set({ title })} placeholder="Post title" /></Field>
-      <Field label="Category"><ChipGrid options={CATEGORIES} value={draft.category} onChange={(category) => set({ category })} /></Field>
+      <Field label="Category"><Dropdown options={CATEGORIES} value={draft.category} onChange={(category) => set({ category })} /></Field>
       <Field label="Excerpt"><TextField value={draft.excerpt} onChangeText={(excerpt) => set({ excerpt })} placeholder="One or two sentences" multiline /></Field>
       <Field label="Content" hint="Markdown: ## for a heading, - for a list, **bold**"><TextField value={draft.content} onChangeText={(content) => set({ content })} placeholder="Write here..." multiline /></Field>
       <GlassButton label="Publish" variant="primary" fullWidth loading={busy === "publish"} disabled={!!busy || !draft.title.trim() || !draft.content.trim()} onPress={publish} />

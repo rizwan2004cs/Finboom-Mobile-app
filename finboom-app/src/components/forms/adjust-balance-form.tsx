@@ -5,7 +5,7 @@
 import { useState } from "react"
 import { useQueryClient } from "@tanstack/react-query"
 import { FormSheet } from "@/components/ui/form-sheet"
-import { Field, TextField, Segmented } from "@/components/ui/field"
+import { DateInput, Field, TextField, Segmented } from "@/components/ui/field"
 import { useToast } from "@/components/toast"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
@@ -111,8 +111,8 @@ export function AdjustBalanceForm({
         />
       </Field>
       {amountInr > 0 && <Field label={card ? "Outstanding after" : "Balance after"}><TextField value={label(newBalance)} onChangeText={() => {}} /></Field>}
-      <Field label="Date" hint="Format: YYYY-MM-DD">
-        <TextField value={date} onChangeText={(v) => { setDate(v); setError(null) }} placeholder="2026-12-30" />
+      <Field label="Date">
+        <DateInput value={date} onChange={(v) => { setDate(v); setError(null) }} />
       </Field>
       <Field label="Note (optional)">
         <TextField value={note} onChangeText={setNote} placeholder="e.g. Cash counted" />

@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { FormSheet } from "@/components/ui/form-sheet"
-import { Field, TextField, ChipGrid } from "@/components/ui/field"
+import { Field, TextField, Dropdown } from "@/components/ui/field"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { useInsertMutation, useUpdateMutation, useDeleteMutation } from "@/hooks/use-offline-mutation"
@@ -71,7 +71,7 @@ export function LiabilityForm({
         <TextField value={name} onChangeText={setName} placeholder="e.g. HDFC Home Loan" />
       </Field>
       <Field label="Type">
-        <ChipGrid options={TYPE_OPTIONS} value={liabilityType} onChange={setLiabilityType} />
+        <Dropdown options={TYPE_OPTIONS} value={liabilityType} onChange={setLiabilityType} />
       </Field>
       <Field label="Outstanding Amount">
         <TextField value={outstanding} onChangeText={setOutstanding} placeholder="0" keyboardType="decimal-pad" />

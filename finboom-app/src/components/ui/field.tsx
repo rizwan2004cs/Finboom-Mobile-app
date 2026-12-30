@@ -1,11 +1,15 @@
 // Form field primitives shared by every add/edit form: labelled text input,
-// segmented control, selectable chip grid, and a switch row.
+// segmented control, dropdown, date and a switch row.
 
-import { ReactNode } from "react"
+import { createContext, ReactNode, useContext } from "react"
 import { View, TextInput, StyleSheet, type KeyboardTypeOptions } from "react-native"
+import { DateField } from "@/components/ui/date-field"
+import { Select } from "@/components/ui/select"
 import { Text } from "@/components/ui/text"
 import { Pressable } from "@/components/ui/pressable"
 import { FONT, RADIUS, useTheme } from "@/theme"
+
+const FieldLabel = createContext("Choose")
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   const t = useTheme()
@@ -13,7 +17,7 @@ export function Field({ label, hint, children }: { label: string; hint?: string;
     <View style={styles.field}>
       <Text style={[styles.label, { color: t.ink }]}>{label}</Text>
       {hint && <Text style={[styles.hint, { color: t.inkFaint }]}>{hint}</Text>}
-      {children}
+      <FieldLabel.Provider value={label}>{children}</FieldLabel.Provider>
     </View>
   )
 }
@@ -81,37 +85,28 @@ export function Segmented<T extends string>({ options, value, onChange }: {
   )
 }
 
-export function ChipGrid<T extends string>({
-  options,
-  value,
-  onChange,
-}: {
+/** Pick one option from a list. Titled by the Field around it. */
+export function Dropdown<T extends string>({ options, value, onChange }: {
   options: { id: T; label: string }[]
   value: T
   onChange: (v: T) => void
 }) {
   const t = useTheme()
+  const title = useContext(FieldLabel)
   return (
-    <View style={styles.chips}>
-      {options.map((opt) => {
-        const active = opt.id === value
-        return (
-          <Pressable
-            key={opt.id}
-            onPress={() => onChange(opt.id)}
-            style={[
-              styles.chip,
-              { borderColor: active ? t.ink : t.border, backgroundColor: active ? t.ink : "transparent" },
-            ]}
-          >
-            <Text style={[styles.chipText, { color: active ? t.canvas : t.inkMuted }]}>
-              {opt.label}
-            </Text>
-          </Pressable>
-        )
-      })}
-    </View>
+    <Select
+      title={title}
+      value={value}
+      options={options.map((o) => ({ value: o.id, label: o.label }))}
+      onChange={(v) => onChange(v as T)}
+      style={[styles.dropdown, { backgroundColor: t.surface, borderColor: t.border }]}
+    />
   )
+}
+
+/** A date from the calendar. Titled by the Field around it. */
+export function DateInput(props: { value: string; onChange: (v: string) => void; optional?: boolean }) {
+  return <DateField title={useContext(FieldLabel)} {...props} />
 }
 
 export function Toggle({
@@ -189,14 +184,7 @@ const styles = StyleSheet.create({
   },
   segmentItem: { flex: 1, minHeight: 40, borderRadius: 6, alignItems: "center", justifyContent: "center" },
   segmentText: { fontSize: 13, fontWeight: "500" },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: {
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 999,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  chipText: { fontSize: 13, fontWeight: "600" },
+  dropdown: { minHeight: 48, paddingHorizontal: 16, borderWidth: StyleSheet.hairlineWidth },
   toggleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
   toggleText: { flex: 1, gap: 2 },
   track: { width: 44, height: 26, borderRadius: 13, justifyContent: "center" },

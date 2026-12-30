@@ -15,7 +15,7 @@ export function Sheet({ children, ...rest }: {
   const insets = useSafeAreaInsets()
   return (
     <BottomSheet {...rest}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: insets.bottom + 12 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: insets.bottom + 12 }}>
         {children}
       </ScrollView>
     </BottomSheet>

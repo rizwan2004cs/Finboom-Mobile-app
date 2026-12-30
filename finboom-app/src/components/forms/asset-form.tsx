@@ -4,7 +4,7 @@
 
 import { useState } from "react"
 import { FormSheet } from "@/components/ui/form-sheet"
-import { Field, TextField, ChipGrid } from "@/components/ui/field"
+import { Field, TextField, Dropdown } from "@/components/ui/field"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { useCurrency } from "@/hooks/use-currency"
@@ -75,7 +75,7 @@ export function AssetForm({
         <TextField value={name} onChangeText={setName} placeholder="e.g. Reliance Industries" />
       </Field>
       <Field label="Asset Class">
-        <ChipGrid options={CLASS_OPTIONS} value={assetClass} onChange={setAssetClass} />
+        <Dropdown options={CLASS_OPTIONS} value={assetClass} onChange={setAssetClass} />
       </Field>
       <Field label="Current Value">
         <TextField value={currentValue} onChangeText={setCurrentValue} placeholder="0" keyboardType="decimal-pad" />
@@ -84,7 +84,7 @@ export function AssetForm({
         <TextField value={investedValue} onChangeText={setInvestedValue} placeholder="0" keyboardType="decimal-pad" />
       </Field>
       <Field label="Currency">
-        <ChipGrid options={CURRENCY_OPTIONS} value={currency} onChange={setCurrency} />
+        <Dropdown options={CURRENCY_OPTIONS} value={currency} onChange={setCurrency} />
       </Field>
       <Field label="Units (optional)">
         <TextField value={units} onChangeText={setUnits} placeholder="e.g. 100" keyboardType="decimal-pad" />

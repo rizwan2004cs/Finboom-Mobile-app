@@ -7,7 +7,7 @@ import { todayLocalISO } from "@/lib/accounts/account-actions"
 import { useEffect, useRef, useState } from "react"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { FormSheet } from "@/components/ui/form-sheet"
-import { Field, TextField, Segmented, ChipGrid } from "@/components/ui/field"
+import { DateInput, Field, TextField, Segmented, Dropdown } from "@/components/ui/field"
 import { useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { useCurrency } from "@/hooks/use-currency"
@@ -201,14 +201,14 @@ export function TransactionForm({
         <TextField value={amount} onChangeText={setAmount} placeholder="0" keyboardType="decimal-pad" big />
       </Field>
       <Field label="Category">
-        <ChipGrid options={categoryOptions} value={category || categories[0].id} onChange={setCategory} />
+        <Dropdown options={categoryOptions} value={category || categories[0].id} onChange={setCategory} />
       </Field>
       {!isMovement && accounts.length > 0 && (
         <Field
           label={type === "income" ? "Received in" : "Paid from"}
           hint="Optional. Tag an account so Cash & Bank balances track reality."
         >
-          <ChipGrid
+          <Dropdown
             options={accountOptions}
             value={validAccountId}
             onChange={(id) => {
@@ -222,17 +222,17 @@ export function TransactionForm({
       <Field label="Description (optional)">
         <TextField value={description} onChangeText={setDescription} placeholder="e.g. Swiggy order" />
       </Field>
-      <Field label="Date" hint="Format: YYYY-MM-DD">
-        <TextField value={date} onChangeText={setDate} placeholder="2026-06-24" />
+      <Field label="Date">
+        <DateInput value={date} onChange={setDate} />
       </Field>
       {!editing && type === "expense" && parties.length > 0 && (
         <Field label="Spent for (optional)" hint="If spent for someone, it's tracked as a receivable.">
-          <ChipGrid options={partyOptions} value={partyId} onChange={setPartyId} />
+          <Dropdown options={partyOptions} value={partyId} onChange={setPartyId} />
         </Field>
       )}
       {!editing && type === "expense" && partyId !== "" && (
-        <Field label="Due Date (optional)" hint="Format: YYYY-MM-DD">
-          <TextField value={dueDate} onChangeText={setDueDate} placeholder="2026-07-24" />
+        <Field label="Due Date (optional)">
+          <DateInput value={dueDate} onChange={setDueDate} optional />
         </Field>
       )}
     </FormSheet>
