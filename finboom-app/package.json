@@ -74,7 +74,8 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "sh scripts/test.sh"
+    "test": "sh scripts/test.sh",
+    "mock-api": "node scripts/mock-api.mjs"
   },
   "private": true
 }

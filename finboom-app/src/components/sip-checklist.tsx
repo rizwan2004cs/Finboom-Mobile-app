@@ -2,13 +2,13 @@
 
 import { useState } from "react"
 import { StyleSheet, View } from "react-native"
-import { useAuth } from "@clerk/clerk-expo"
+import { useApiToken } from "@/hooks/use-auth"
 import { useQueryClient } from "@tanstack/react-query"
 import { GlassCard } from "@/components/ui/glass-card"
 import { Pressable } from "@/components/ui/pressable"
 import { Text } from "@/components/ui/text"
 import { useToast } from "@/components/toast"
-import { PREVIEW } from "@/dev/preview"
+import { MOCK_API, PREVIEW } from "@/dev/preview"
 import { RADIUS, useTheme } from "@/theme"
 import { useCurrency } from "@/hooks/use-currency"
 import { todayLocalISO } from "@/lib/accounts/account-actions"
@@ -21,7 +21,7 @@ export function SipChecklist({ sips, payments, transactions }: { sips: Sip[]; pa
   const t = useTheme()
   const toast = useToast()
   const qc = useQueryClient()
-  const { getToken } = useAuth()
+  const { getToken } = useApiToken()
   const { formatCompact } = useCurrency()
   const [busy, setBusy] = useState(false)
 
@@ -33,7 +33,7 @@ export function SipChecklist({ sips, payments, transactions }: { sips: Sip[]; pa
 
   const run = async (jobs: (() => Promise<string | null>)[]) => {
     if (busy) return
-    if (PREVIEW) return toast.error("Sign in to update SIPs.")
+    if (PREVIEW && !MOCK_API) return toast.error("Sign in to update SIPs.")
     setBusy(true)
     let failed: string | null = null
     for (const job of jobs) failed = (await job()) ?? failed

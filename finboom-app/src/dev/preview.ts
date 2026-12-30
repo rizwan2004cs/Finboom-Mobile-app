@@ -7,6 +7,9 @@ import { bulkPut, clearAllStores } from "@/lib/offline/db"
 
 export const PREVIEW = process.env.EXPO_PUBLIC_UI_PREVIEW === "true"
 
+/** True when sample mode talks to the local mock server (`npm run mock-api`). Never true for a real address. */
+export const MOCK_API = PREVIEW && /^http:\/\/localhost(:\d+)?\/?$/.test(process.env.EXPO_PUBLIC_API_BASE_URL ?? "")
+
 export const PREVIEW_USER = {
   id: "preview-user",
   email: "preview@example.com",

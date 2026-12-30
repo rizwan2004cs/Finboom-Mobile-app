@@ -1,14 +1,13 @@
 // Calls the website's admin-only blog endpoints. The server checks the account's role on every call; the
 // role read here only decides whether to show the screens.
 
-import { useAuth } from "@clerk/clerk-expo"
-import { useUser } from "@/hooks/use-auth"
+import { useApiToken, useUser } from "@/hooks/use-auth"
 
 const API = (process.env.EXPO_PUBLIC_API_BASE_URL ?? "").replace(/\/$/, "")
 
 export function useBlogAdmin() {
   const { user } = useUser()
-  const { getToken } = useAuth()
+  const { getToken } = useApiToken()
 
   const call = async <T,>(path: string, method = "GET", body?: object): Promise<T> => {
     const token = await getToken()

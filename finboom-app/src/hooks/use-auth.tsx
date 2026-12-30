@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage"
 import NetInfo from "@react-native-community/netinfo"
 import { useUser as useClerkUser, useAuth as useClerkAuth } from "@clerk/clerk-expo"
 import { isOnline } from "@/lib/offline/net"
-import { PREVIEW, PREVIEW_USER } from "@/dev/preview"
+import { MOCK_API, PREVIEW, PREVIEW_USER } from "@/dev/preview"
 
 const CACHED_USER_KEY = "finboom-cached-user"
 // If Clerk hasn't loaded after this long (flaky network, cold start), fall back
@@ -120,4 +120,12 @@ export function useAuth() {
       await signOut()
     },
   }
+}
+
+const mockToken = async () => "mock-token"
+
+/** The sign-in token for the website's API. Sample mode gets a fake one, and only for the local mock server. */
+export function useApiToken(): { getToken: () => Promise<string | null> } {
+  const { getToken } = useClerkAuth()
+  return { getToken: MOCK_API ? mockToken : getToken }
 }

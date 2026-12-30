@@ -7,9 +7,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { router } from "expo-router"
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import * as Crypto from "expo-crypto"
-import { useAuth as useClerkAuth } from "@clerk/clerk-expo"
 import { useQueryClient } from "@tanstack/react-query"
-import { useUser } from "@/hooks/use-auth"
+import { useApiToken, useUser } from "@/hooks/use-auth"
 import { useProfile } from "@/hooks/use-profile"
 import { fetchTable } from "@/lib/offline"
 import { preferredAccount } from "@/lib/default-account"
@@ -33,7 +32,7 @@ const uuid = () => Crypto.randomUUID()
 export function AssistantProvider({ children }: { children: ReactNode }) {
   const { user } = useUser()
   const { activeProfile } = useProfile()
-  const { getToken } = useClerkAuth()
+  const { getToken } = useApiToken()
   const qc = useQueryClient()
   const [isOpen, setOpen] = useState(false)
   const [messages, setMessages] = useState<ChatMessage[]>([])
